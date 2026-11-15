@@ -6,9 +6,12 @@ import (
 	"errors"
 	"log"
 	"net/http"
+	"strings"
+
 	"paw/internal/models"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/lib/pq"
 )
 
 type CampaignHandler struct {
@@ -27,22 +30,51 @@ type CampaignHandler struct {
 // @Failure      500  {string}  string "Błąd zapisu do bazy"
 // @Security     BearerAuth
 // @Router       /campaigns [post]
+
 func (h *CampaignHandler) CreateCampaign(w http.ResponseWriter, r *http.Request) {
 	var req models.Campaign
+
 	err := json.NewDecoder(r.Body).Decode(&req)
 	if err != nil {
 		http.Error(w, "Niepoprawny format JSON", http.StatusBadRequest)
 		return
 	}
 
+	req.Name = strings.TrimSpace(req.Name)
+
+	if !isValidCampaign(req) {
+		http.Error(
+			w,
+			"Niepoprawne dane kampanii lub nieprawidłowy przedział dat",
+			http.StatusBadRequest,
+		)
+		return
+	}
+
 	query := `
-		INSERT INTO campaigns (name, status, start_date, end_date) 
-		VALUES ($1, $2, $3, $4) 
+		INSERT INTO campaigns (name, status, start_date, end_date)
+		VALUES ($1, $2, $3, $4)
 		RETURNING id, created_at`
 
-	err = h.DB.QueryRow(query, req.Name, "active", req.StartDate, req.EndDate).Scan(&req.ID, &req.CreatedAt)
+	err = h.DB.QueryRow(
+		query,
+		req.Name,
+		"active",
+		req.StartDate,
+		req.EndDate,
+	).Scan(&req.ID, &req.CreatedAt)
 	if err != nil {
-		http.Error(w, "Błąd podczas zapisu do bazy: "+err.Error(), http.StatusInternalServerError)
+		if isCampaignOverlapError(err) {
+			http.Error(
+				w,
+				"Termin kampanii nakłada się na termin innej aktywnej kampanii",
+				http.StatusConflict,
+			)
+			return
+		}
+
+		log.Printf("Błąd tworzenia kampanii: %v", err)
+		http.Error(w, "Błąd podczas zapisu kampanii", http.StatusInternalServerError)
 		return
 	}
 
@@ -55,10 +87,22 @@ func (h *CampaignHandler) CreateCampaign(w http.ResponseWriter, r *http.Request)
 
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)
-	err = json.NewEncoder(w).Encode(req)
-	if err != nil {
-		return
+
+	if err := json.NewEncoder(w).Encode(req); err != nil {
+		log.Printf("Błąd kodowania odpowiedzi kampanii: %v", err)
 	}
+}
+
+func isValidCampaign(c models.Campaign) bool {
+	return strings.TrimSpace(c.Name) != "" &&
+		!c.StartDate.IsZero() &&
+		!c.EndDate.IsZero() &&
+		c.EndDate.After(c.StartDate)
+}
+
+func isCampaignOverlapError(err error) bool {
+	var pgErr *pq.Error
+	return errors.As(err, &pgErr) && pgErr.Code == "23P01"
 }
 
 // GetCampaigns obsługuje GET /api/v1/campaigns
@@ -79,7 +123,6 @@ func (h *CampaignHandler) GetCampaigns(w http.ResponseWriter, r *http.Request) {
 	defer func(rows *sql.Rows) {
 		err := rows.Close()
 		if err != nil {
-
 		}
 	}(rows)
 
@@ -119,11 +162,11 @@ func (h *CampaignHandler) GetActiveCampaign(w http.ResponseWriter, r *http.Reque
 	var c models.Campaign
 
 	query := `
-		SELECT id, name, status, start_date, end_date, created_at 
-		FROM campaigns 
-		WHERE status = 'active' 
-		ORDER BY created_at DESC 
-		LIMIT 1`
+		SELECT id, name, status, start_date, end_date, created_at
+		FROM campaigns
+		WHERE status = 'active'
+		  AND start_date <= CURRENT_TIMESTAMP
+		  AND end_date > CURRENT_TIMESTAMP`
 
 	err := h.DB.QueryRow(query).Scan(&c.ID, &c.Name, &c.Status, &c.StartDate, &c.EndDate, &c.CreatedAt)
 	if err != nil {
@@ -179,7 +222,6 @@ func (h *CampaignHandler) GetCampaignStats(w http.ResponseWriter, r *http.Reques
 	defer func(rows *sql.Rows) {
 		err := rows.Close()
 		if err != nil {
-
 		}
 	}(rows)
 
@@ -226,39 +268,71 @@ func (h *CampaignHandler) GetCampaignStats(w http.ResponseWriter, r *http.Reques
 // @Failure      500  {string}  string "Błąd wewnętrzny serwera"
 // @Security     BearerAuth
 // @Router       /campaigns/{id} [put]
+
 func (h *CampaignHandler) UpdateCampaign(w http.ResponseWriter, r *http.Request) {
 	campaignID := chi.URLParam(r, "id")
 	if campaignID == "" {
 		http.Error(w, "Brakujące ID kampanii", http.StatusBadRequest)
 		return
 	}
-	var payload struct {
-		Name      string `json:"name"`
-		StartDate string `json:"start_date"`
-		EndDate   string `json:"end_date"`
-	}
+
+	var payload models.Campaign
 
 	err := json.NewDecoder(r.Body).Decode(&payload)
 	if err != nil {
 		http.Error(w, "Niepoprawny format danych JSON", http.StatusBadRequest)
 		return
 	}
-	query := `
-       UPDATE campaigns 
-       SET name = $1, start_date = $2, end_date = $3 
-       WHERE id = $4`
 
-	result, err := h.DB.Exec(query, payload.Name, payload.StartDate, payload.EndDate, campaignID)
+	payload.Name = strings.TrimSpace(payload.Name)
+
+	if !isValidCampaign(payload) {
+		http.Error(
+			w,
+			"Niepoprawne dane kampanii lub nieprawidłowy przedział dat",
+			http.StatusBadRequest,
+		)
+		return
+	}
+
+	query := `
+		UPDATE campaigns
+		SET name = $1, start_date = $2, end_date = $3
+		WHERE id = $4`
+
+	result, err := h.DB.Exec(
+		query,
+		payload.Name,
+		payload.StartDate,
+		payload.EndDate,
+		campaignID,
+	)
 	if err != nil {
+		if isCampaignOverlapError(err) {
+			http.Error(
+				w,
+				"Termin kampanii nakłada się na termin innej aktywnej kampanii",
+				http.StatusConflict,
+			)
+			return
+		}
+
 		log.Printf("Błąd podczas aktualizacji kampanii: %v", err)
 		http.Error(w, "Błąd serwera podczas zapisu zmian", http.StatusInternalServerError)
 		return
 	}
+
 	rowsAffected, err := result.RowsAffected()
-	if err == nil && rowsAffected == 0 {
+	if err != nil {
+		http.Error(w, "Błąd sprawdzania wyniku aktualizacji", http.StatusInternalServerError)
+		return
+	}
+
+	if rowsAffected == 0 {
 		http.Error(w, "Nie znaleziono kampanii do aktualizacji", http.StatusNotFound)
 		return
 	}
+
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -282,7 +356,6 @@ func (h *CampaignHandler) DeleteCampaign(w http.ResponseWriter, r *http.Request)
 
 	query := `UPDATE campaigns SET status = 'archived' WHERE id = $1 AND status != 'archived'`
 	result, err := h.DB.Exec(query, campaignID)
-
 	if err != nil {
 		http.Error(w, "Błąd podczas archiwizacji kampanii", http.StatusInternalServerError)
 		return

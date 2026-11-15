@@ -311,9 +311,18 @@ func (h *AdHandler) GetPublicAdDecision(w http.ResponseWriter, r *http.Request) 
 	}
 
 	query := `
-		SELECT id, campaign_id, image_url, context_features, created_at
-		FROM ads
-		WHERE campaign_id = $1
+		SELECT
+			a.id,
+			a.campaign_id,
+			a.image_url,
+			a.context_features,
+			a.created_at
+		FROM ads a
+		JOIN campaigns c ON c.id = a.campaign_id
+		WHERE a.campaign_id = $1
+		  AND c.status = 'active'
+		  AND c.start_date <= CURRENT_TIMESTAMP
+		  AND c.end_date > CURRENT_TIMESTAMP
 	`
 
 	rows, err := h.DB.Query(query, campaignID)

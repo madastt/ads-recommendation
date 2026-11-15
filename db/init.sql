@@ -14,6 +14,32 @@ CREATE TABLE IF NOT EXISTS campaigns (
     end_date TIMESTAMP NOT NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
     );
+DO $$
+    BEGIN
+        IF NOT EXISTS (
+            SELECT 1
+            FROM pg_constraint
+            WHERE conname = 'campaigns_valid_dates'
+              AND conrelid = 'campaigns'::regclass
+        ) THEN
+            ALTER TABLE campaigns
+                ADD CONSTRAINT campaigns_valid_dates
+                    CHECK (end_date > start_date);
+        END IF;
+        IF NOT EXISTS (
+            SELECT 1
+            FROM pg_constraint
+            WHERE conname = 'campaigns_no_overlapping_active_periods'
+              AND conrelid = 'campaigns'::regclass
+        ) THEN
+            ALTER TABLE campaigns
+                ADD CONSTRAINT campaigns_no_overlapping_active_periods
+                    EXCLUDE USING gist (
+                    tsrange(start_date, end_date, '[)') WITH &&
+                    )
+                    WHERE (status = 'active');
+        END IF;
+    END $$;
 CREATE TABLE IF NOT EXISTS ads (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     campaign_id UUID NOT NULL REFERENCES campaigns(id) ON DELETE CASCADE,

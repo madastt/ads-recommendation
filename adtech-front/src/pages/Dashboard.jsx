@@ -455,6 +455,8 @@ export default function Dashboard() {
     const renderCampaign = (campaign) => {
         const isSelected = selectedCampaign?.id === campaign.id;
         const isArchived = campaign.status === 'archived';
+        const displayStatus = getCampaignDisplayStatus(campaign);
+        const isCurrentlyActive = displayStatus === 'Aktywna';
         const isEditing = editingCampaign?.id === campaign.id;
 
         return (
@@ -519,13 +521,31 @@ export default function Dashboard() {
                                 )}
                             </div>
                         </div>
-                        <div className={`campaign-status ${isArchived ? 'is-archived' : 'is-active'}`}>
-                            {(campaign.status || 'active').toUpperCase()}
+                        <div className={`campaign-status ${isCurrentlyActive ? 'is-active' : 'is-archived'}`}>
+                            {displayStatus.toUpperCase()}
                         </div>
                     </div>
                 )}
             </div>
         );
+    };
+    const getCampaignDisplayStatus = (campaign) => {
+        if (campaign.status === 'archived') {
+            return 'Zarchiwizowana';
+        }
+
+        if (campaign.status === 'paused') {
+            return 'Wstrzymana';
+        }
+
+        const now = Date.now();
+        const start = new Date(campaign.start_date).getTime();
+        const end = new Date(campaign.end_date).getTime();
+
+        if (now < start) return 'Zaplanowana';
+        if (now >= end) return 'Zakończona';
+
+        return 'Aktywna';
     };
 
     return (
