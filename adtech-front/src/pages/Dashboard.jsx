@@ -3,18 +3,23 @@ import { useNavigate } from 'react-router-dom';
 import { apiClient } from '../api/client';
 import './Dashboard.css';
 
-const AGE_GROUPS = ['18-25', '26-35', '36-50', '50+'];
-const DEVICES = [
-    { value: 'desktop', label: 'Komputer (Desktop)' },
-    { value: 'mobile', label: 'Telefon (Mobile)' },
-    { value: 'tablet', label: 'Tablet' },
+const DEFAULT_AGE_GROUPS = [
+    { feature_key: '18-25', label: '18-25 lat' },
+    { feature_key: '26-35', label: '26-35 lat' },
+    { feature_key: '36-50', label: '36-50 lat' },
+    { feature_key: '50+', label: '50+ lat' },
 ];
-const INTEREST_CATEGORIES = [
-    { value: 'electronics', label: 'Elektronika' },
-    { value: 'gaming', label: 'Gry i hobby' },
-    { value: 'fashion', label: 'Moda' },
-    { value: 'books', label: 'Książki' },
-    { value: 'sport', label: 'Sport' },
+const DEFAULT_DEVICES = [
+    { feature_key: 'desktop', label: 'Komputer (Desktop)' },
+    { feature_key: 'mobile', label: 'Telefon (Mobile)' },
+    { feature_key: 'tablet', label: 'Tablet' },
+];
+const DEFAULT_INTERESTS = [
+    { feature_key: 'electronics', label: 'Elektronika' },
+    { feature_key: 'gaming', label: 'Gry i hobby' },
+    { feature_key: 'fashion', label: 'Moda' },
+    { feature_key: 'books', label: 'Książki' },
+    { feature_key: 'sport', label: 'Sport' },
 ];
 
 const INTEREST_LABELS = {
@@ -100,6 +105,20 @@ export default function Dashboard() {
     const [adClickStats, setAdClickStats] = useState(null);
     const [adClickStatsLoading, setAdClickStatsLoading] = useState(false);
     const [adClickStatsError, setAdClickStatsError] = useState('');
+    const [featureDict, setFeatureDict] = useState({
+        age_groups: DEFAULT_AGE_GROUPS,
+        devices: DEFAULT_DEVICES,
+        interests: DEFAULT_INTERESTS,
+    });
+
+    const dynamicInterestLabels = {
+        ...INTEREST_LABELS,
+        ...Object.fromEntries(featureDict.interests.map((f) => [f.feature_key, f.label])),
+    };
+    const dynamicDeviceLabels = {
+        ...DEVICE_LABELS,
+        ...Object.fromEntries(featureDict.devices.map((f) => [f.feature_key, f.label])),
+    };
 
     const navigate = useNavigate();
     const wsRef = useRef(null);
@@ -159,6 +178,17 @@ export default function Dashboard() {
 
     useEffect(() => {
         fetchCampaigns();
+        apiClient.get('/public/context-features')
+            .then((res) => {
+                if (res.data) {
+                    setFeatureDict({
+                        age_groups: res.data.age_groups?.length ? res.data.age_groups : DEFAULT_AGE_GROUPS,
+                        devices: res.data.devices?.length ? res.data.devices : DEFAULT_DEVICES,
+                        interests: res.data.interests?.length ? res.data.interests : DEFAULT_INTERESTS,
+                    });
+                }
+            })
+            .catch(() => {});
     }, [fetchCampaigns]);
 
     useEffect(() => {
@@ -222,6 +252,10 @@ export default function Dashboard() {
         websocket.onmessage = (event) => {
             try {
                 const message = JSON.parse(event.data);
+                if (message.type === 'simulation_completed') {
+                    fetchDetails();
+                    return;
+                }
                 if (message.type !== 'event' || !message.payload) return;
 
                 const newEvent = message.payload;
@@ -553,26 +587,7 @@ export default function Dashboard() {
             <aside className="dashboard-sidebar">
                 <div className="sidebar-header">
                     <h2>Kampanie</h2>
-                    <button type="button" className="btn-danger btn-logout" onClick={handleLogout}>
-                        Wyloguj
-                    </button>
                 </div>
-
-                <section className="sidebar-navigation">
-                    <h3>Nawigacja systemowa</h3>
-                    <div className="sidebar-nav-list">
-                        <button type="button" className="btn-nav" onClick={() => navigate('/admin/stats')}>
-                            📊 Obserwowalność API
-                        </button>
-                        <button
-                            type="button"
-                            className="btn-nav btn-nav-store"
-                            onClick={() => window.open('/store', '_blank', 'noopener,noreferrer')}
-                        >
-                            🛒 Otwórz sklep
-                        </button>
-                    </div>
-                </section>
 
                 <button
                     type="button"
@@ -711,7 +726,22 @@ export default function Dashboard() {
                                             </div>
                                         ) : (
                                             <div className="dropzone-placeholder">
-                                                <span className="dropzone-icon">🖼️</span>
+                                                <svg
+                                                    className="dropzone-icon"
+                                                    width="28"
+                                                    height="28"
+                                                    viewBox="0 0 24 24"
+                                                    fill="none"
+                                                    stroke="currentColor"
+                                                    strokeWidth="1.8"
+                                                    strokeLinecap="round"
+                                                    strokeLinejoin="round"
+                                                    aria-hidden="true"
+                                                >
+                                                    <rect x="3" y="3" width="18" height="18" rx="2" />
+                                                    <circle cx="8.5" cy="8.5" r="1.5" />
+                                                    <polyline points="21 15 16 10 5 21" />
+                                                </svg>
                                                 <strong>Kliknij, aby wybrać plik graficzny lub przeciągnij go tutaj</strong>
                                                 <span>Obsługiwane formaty: PNG, JPG, WEBP</span>
                                             </div>
@@ -728,21 +758,21 @@ export default function Dashboard() {
                                             </span>
 
                                             <div className="choice-pills">
-                                                {AGE_GROUPS.map((age) => (
+                                                {featureDict.age_groups.map((age) => (
                                                     <label
-                                                        key={age}
+                                                        key={age.feature_key}
                                                         className={`choice-pill ${
-                                                            adFormState.target_age.includes(age) ? 'is-checked' : ''
+                                                            adFormState.target_age.includes(age.feature_key) ? 'is-checked' : ''
                                                         }`}
                                                     >
                                                         <input
                                                             type="checkbox"
                                                             name="target_age"
-                                                            value={age}
-                                                            checked={adFormState.target_age.includes(age)}
-                                                            onChange={() => toggleAdFormOption('target_age', age)}
+                                                            value={age.feature_key}
+                                                            checked={adFormState.target_age.includes(age.feature_key)}
+                                                            onChange={() => toggleAdFormOption('target_age', age.feature_key)}
                                                         />
-                                                        <span>{age} lat</span>
+                                                        <span>{age.label}</span>
                                                     </label>
                                                 ))}
                                             </div>
@@ -754,19 +784,19 @@ export default function Dashboard() {
                                             </span>
 
                                             <div className="choice-pills">
-                                                {DEVICES.map((dev) => (
+                                                {featureDict.devices.map((dev) => (
                                                     <label
-                                                        key={dev.value}
+                                                        key={dev.feature_key}
                                                         className={`choice-pill ${
-                                                            adFormState.device.includes(dev.value) ? 'is-checked' : ''
+                                                            adFormState.device.includes(dev.feature_key) ? 'is-checked' : ''
                                                         }`}
                                                     >
                                                         <input
                                                             type="checkbox"
                                                             name="device"
-                                                            value={dev.value}
-                                                            checked={adFormState.device.includes(dev.value)}
-                                                            onChange={() => toggleAdFormOption('device', dev.value)}
+                                                            value={dev.feature_key}
+                                                            checked={adFormState.device.includes(dev.feature_key)}
+                                                            onChange={() => toggleAdFormOption('device', dev.feature_key)}
                                                         />
                                                         <span>{dev.label}</span>
                                                     </label>
@@ -777,18 +807,18 @@ export default function Dashboard() {
                                         <div className="feature-group feature-group-full">
                                             <span className="feature-group-title">Kategorie zainteresowań (segmenty odbiorców)</span>
                                             <div className="choice-pills">
-                                                {INTEREST_CATEGORIES.map((cat) => {
-                                                    const checked = adFormState.interests.includes(cat.value);
+                                                {featureDict.interests.map((cat) => {
+                                                    const checked = adFormState.interests.includes(cat.feature_key);
                                                     return (
                                                         <label
-                                                            key={cat.value}
+                                                            key={cat.feature_key}
                                                             className={`choice-pill ${checked ? 'is-checked' : ''}`}
                                                         >
                                                             <input
                                                                 type="checkbox"
-                                                                value={cat.value}
+                                                                value={cat.feature_key}
                                                                 checked={checked}
-                                                                onChange={() => toggleAdFormOption('interests', cat.value)}
+                                                                onChange={() => toggleAdFormOption('interests', cat.feature_key)}
                                                             />
                                                             <span>{cat.label}</span>
                                                         </label>
@@ -870,14 +900,14 @@ export default function Dashboard() {
                                                         <span className="ad-badge">
                                                             Urządzenie: {Array.isArray(parsedFeatures.device)
                                                                 ? parsedFeatures.device
-                                                                    .map((device) => DEVICE_LABELS[device] || device)
+                                                                    .map((device) => dynamicDeviceLabels[device] || device)
                                                                     .join(', ')
-                                                            : DEVICE_LABELS[parsedFeatures.device] || parsedFeatures.device}
+                                                            : dynamicDeviceLabels[parsedFeatures.device] || parsedFeatures.device}
                                                         </span>
                                                     )}
                                                     {Array.isArray(parsedFeatures.interests) && parsedFeatures.interests.map((intItem) => (
                                                         <span key={intItem} className="ad-badge ad-badge-muted">
-                                                            {INTEREST_LABELS[intItem] || intItem}
+                                                            {dynamicInterestLabels[intItem] || intItem}
                                                         </span>
                                                     ))}
                                                 </div>

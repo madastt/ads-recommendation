@@ -8,6 +8,32 @@ service MabEngine {
   rpc GetNextAd (DecisionRequest) returns (DecisionResponse);
   rpc RecordEvent (EventRequest) returns (EventResponse);
   rpc SyncState (SyncRequest) returns (SyncResponse);
+
+  rpc GetConfig (Empty) returns (EngineConfig);
+  rpc UpdateConfig (EngineConfig) returns (EngineConfig);
+  rpc ResetModel (ResetModelRequest) returns (ResetModelResponse);
+  rpc GetModelState (ModelStateRequest) returns (ModelStateResponse);
+  rpc RunSimulation (SimulationRequest) returns (SimulationResponse);
+}
+
+message Empty {}
+
+message FeatureEntry {
+  string name = 1;
+  double value = 2;
+}
+
+message AdScore {
+  string ad_id = 1;
+  double expected_reward = 2;
+  double uncertainty = 3;
+  double total_score = 4;
+  int32 impressions = 5;
+  int32 clicks = 6;
+  double empirical_ctr = 7;
+  double alpha_param = 8;
+  double beta_param = 9;
+  bool selected = 10;
 }
 
 message DecisionRequest {
@@ -18,6 +44,11 @@ message DecisionRequest {
 
 message DecisionResponse {
   string selected_ad_id = 1;
+  string algorithm = 2;
+  string decision_mode = 3;
+  double compute_time_ms = 4;
+  repeated AdScore candidate_scores = 5;
+  repeated FeatureEntry context_vector = 6;
 }
 
 message EventRequest {
@@ -31,13 +62,98 @@ message EventResponse {
   bool success = 1;
 }
 
+message FeatureSchema {
+  repeated string age_groups = 1;
+  repeated string devices = 2;
+  repeated string interests = 3;
+}
+
 message SyncRequest {
   map<string, string> ad_contexts = 1;
   bool replace_all = 2;
   repeated EventRequest history = 3;
+  FeatureSchema feature_schema = 4;
 }
 
 message SyncResponse {
   bool success = 1;
   string message = 2;
+}
+
+message EngineConfig {
+  string algorithm = 1;
+  double alpha = 2;
+  double epsilon = 3;
+  double ucb_c = 4;
+  double warm_start_weight = 5;
+  bool use_warm_start = 6;
+}
+
+message ResetModelRequest {
+  bool keep_warm_start = 1;
+  map<string, string> ad_contexts = 2;
+}
+
+message ResetModelResponse {
+  bool success = 1;
+  string message = 2;
+}
+
+message ModelStateRequest {
+  string campaign_id = 1;
+  string user_context = 2;
+  repeated string available_ad_ids = 3;
+}
+
+message ModelStateResponse {
+  string active_algorithm = 1;
+  EngineConfig config = 2;
+  int32 total_decisions = 3;
+  int32 exploration_count = 4;
+  int32 exploitation_count = 5;
+  double exploration_ratio = 6;
+  repeated FeatureEntry context_vector = 7;
+  repeated AdScore ad_states = 8;
+}
+
+message SimulationProfile {
+  string profile_id = 1;
+  string label = 2;
+  string user_context = 3;
+  double traffic_weight = 4;
+  map<string, double> ad_ctr_probs = 5;
+}
+
+message SimulationRequest {
+  int32 num_requests = 1;
+  repeated string algorithms = 2;
+  repeated SimulationProfile profiles = 3;
+  repeated string ad_ids = 4;
+  map<string, string> ad_contexts = 5;
+  EngineConfig config = 6;
+  int32 seed = 7;
+  int32 sample_points = 8;
+  FeatureSchema feature_schema = 9;
+}
+
+message RegretPoint {
+  int32 step = 1;
+  double cumulative_regret = 2;
+  double cumulative_ctr = 3;
+}
+
+message AlgorithmSimResult {
+  string algorithm = 1;
+  double final_cumulative_regret = 2;
+  int32 total_clicks = 3;
+  double overall_ctr = 4;
+  double exploration_ratio = 5;
+  double optimal_selection_rate = 6;
+  repeated RegretPoint curve = 7;
+  map<string, int32> ad_selections = 8;
+}
+
+message SimulationResponse {
+  int32 num_requests = 1;
+  repeated AlgorithmSimResult results = 2;
 }

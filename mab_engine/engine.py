@@ -1,163 +1,333 @@
-import random
-import json
 import threading
-import numpy as np
+import time
+from dataclasses import dataclass
+from typing import Dict, List, Optional, Tuple
+
+from algorithms import (
+    AdEvaluation,
+    BaseBandit,
+    EpsilonGreedyBandit,
+    FeatureEncoder,
+    LinUCBBandit,
+    RandomBandit,
+    ThompsonSamplingBandit,
+    UCBBandit,
+)
+
+SUPPORTED_ALGORITHMS = (
+    "linucb",
+    "ucb",
+    "thompson_sampling",
+    "epsilon_greedy",
+    "random",
+)
 
 
-class LinUCBEngine:
-    AGE_GROUPS = ["18-25", "26-35", "36-50", "50+"]
-    DEVICES = ["desktop", "mobile", "tablet"]
-    INTERESTS = [
-        "electronics",
-        "gaming",
-        "fashion",
-        "books",
-        "sport",
-    ]
+@dataclass
+class EngineConfigData:
+    algorithm: str = "linucb"
+    alpha: float = 0.5
+    epsilon: float = 0.1
+    ucb_c: float = 1.0
+    warm_start_weight: float = 0.2
+    use_warm_start: bool = True
 
-    def __init__(self, alpha=0.5, warm_start_weight=0.2):
-        self.alpha = alpha
-        self.warm_start_weight = warm_start_weight
 
-        self.d = 1 + len(self.AGE_GROUPS) + len(self.DEVICES) + len(self.INTERESTS)
+@dataclass
+class DecisionResult:
+    selected_ad_id: str
+    algorithm: str
+    decision_mode: str
+    compute_time_ms: float
+    candidate_scores: List[AdEvaluation]
+    context_vector: List[Tuple[str, float]]
 
-        self.A = {}
-        self.b = {}
-        self.warm_started_ads = set()
+
+@dataclass
+class ModelStateResult:
+    active_algorithm: str
+    config: EngineConfigData
+    total_decisions: int
+    exploration_count: int
+    exploitation_count: int
+    exploration_ratio: float
+    context_vector: List[Tuple[str, float]]
+    ad_states: List[AdEvaluation]
+
+
+class MabManager:
+    def __init__(
+        self,
+        algorithm: str = "linucb",
+        alpha: float = 0.5,
+        epsilon: float = 0.1,
+        ucb_c: float = 1.0,
+        warm_start_weight: float = 0.2,
+        use_warm_start: bool = True,
+    ):
+        self.encoder = FeatureEncoder()
+        self.config = EngineConfigData(
+            algorithm=algorithm if algorithm in SUPPORTED_ALGORITHMS else "linucb",
+            alpha=max(0.0, float(alpha)),
+            epsilon=max(0.0, min(1.0, float(epsilon))),
+            ucb_c=max(0.0, float(ucb_c)),
+            warm_start_weight=max(0.0, float(warm_start_weight)),
+            use_warm_start=bool(use_warm_start),
+        )
+
+        self.bandits: Dict[str, BaseBandit] = {
+            "linucb": LinUCBBandit(
+                encoder=self.encoder,
+                alpha=self.config.alpha,
+                warm_start_weight=self.config.warm_start_weight,
+                use_warm_start=self.config.use_warm_start,
+            ),
+            "ucb": UCBBandit(c=self.config.ucb_c),
+            "thompson_sampling": ThompsonSamplingBandit(),
+            "epsilon_greedy": EpsilonGreedyBandit(epsilon=self.config.epsilon),
+            "random": RandomBandit(),
+        }
+
+        self.ad_contexts: Dict[str, str] = {}
+        self.total_decisions: int = 0
+        self.exploration_count: int = 0
+        self.exploitation_count: int = 0
         self.lock = threading.Lock()
 
-    def _ensure_ad_initialized(self, ad_id, ad_context_json=None):
-        if ad_id not in self.A:
-            self.A[ad_id] = np.identity(self.d, dtype=np.float64)
-            self.b[ad_id] = np.zeros((self.d, 1), dtype=np.float64)
+    def _active_bandit(self) -> BaseBandit:
+        return self.bandits[self.config.algorithm]
 
-        if ad_context_json and ad_id not in self.warm_started_ads:
-            self._apply_warm_start(ad_id, ad_context_json)
-            self.warm_started_ads.add(ad_id)
+    def get_config(self) -> EngineConfigData:
+        with self.lock:
+            return EngineConfigData(
+                algorithm=self.config.algorithm,
+                alpha=self.config.alpha,
+                epsilon=self.config.epsilon,
+                ucb_c=self.config.ucb_c,
+                warm_start_weight=self.config.warm_start_weight,
+                use_warm_start=self.config.use_warm_start,
+            )
 
-    def _apply_warm_start(self, ad_id, ad_context_json):
-        x_init = self._context_to_vector(ad_context_json, include_bias=False)
-        self.b[ad_id] += self.warm_start_weight * x_init
-        print(f"[LinUCB] Nałożono warm-start dla reklamy {ad_id[:8]}...")
+    def update_config(
+        self,
+        algorithm: Optional[str] = None,
+        alpha: Optional[float] = None,
+        epsilon: Optional[float] = None,
+        ucb_c: Optional[float] = None,
+        warm_start_weight: Optional[float] = None,
+        use_warm_start: Optional[bool] = None,
+    ) -> EngineConfigData:
+        with self.lock:
+            if algorithm:
+                algo_norm = algorithm.strip().lower()
+                if algo_norm not in SUPPORTED_ALGORITHMS:
+                    raise ValueError(
+                        f"Nieobsługiwany algorytm '{algorithm}'. "
+                        f"Dostępne: {', '.join(SUPPORTED_ALGORITHMS)}"
+                    )
+                self.config.algorithm = algo_norm
 
-    def _context_to_vector(self, context_str, include_bias=True):
-        vec = np.zeros(self.d, dtype=np.float64)
-        if include_bias:
-            vec[0] = 1.0
+            if alpha is not None and alpha >= 0.0:
+                self.config.alpha = float(alpha)
+                linucb: LinUCBBandit = self.bandits["linucb"]  # type: ignore[assignment]
+                linucb.alpha = self.config.alpha
 
-        if not context_str:
-            return vec.reshape((self.d, 1))
+            if epsilon is not None and 0.0 <= epsilon <= 1.0:
+                self.config.epsilon = float(epsilon)
+                eg: EpsilonGreedyBandit = self.bandits["epsilon_greedy"]  # type: ignore[assignment]
+                eg.epsilon = self.config.epsilon
 
-        try:
-            data = json.loads(context_str) if isinstance(context_str, str) else context_str
-        except (json.JSONDecodeError, TypeError):
-            return vec.reshape((self.d, 1))
+            if ucb_c is not None and ucb_c >= 0.0:
+                self.config.ucb_c = float(ucb_c)
+                ucb: UCBBandit = self.bandits["ucb"]  # type: ignore[assignment]
+                ucb.c = self.config.ucb_c
 
-        offset = 1
+            if warm_start_weight is not None and warm_start_weight >= 0.0:
+                self.config.warm_start_weight = float(warm_start_weight)
+                linucb = self.bandits["linucb"]  # type: ignore[assignment]
+                linucb.warm_start_weight = self.config.warm_start_weight
 
-        age_val = (
-            data.get("age_group")
-            or data.get("age")
-            or data.get("target_age")
-        )
-        if isinstance(age_val, str):
-            age_val = [age_val]
-        if isinstance(age_val, list):
-            for i, age_group in enumerate(self.AGE_GROUPS):
-                if age_group in age_val:
-                    vec[offset + i] = 1.0
-        offset += len(self.AGE_GROUPS)
+            if use_warm_start is not None:
+                self.config.use_warm_start = bool(use_warm_start)
+                linucb = self.bandits["linucb"]  # type: ignore[assignment]
+                linucb.use_warm_start = self.config.use_warm_start
 
-        device_val = data.get("device") or data.get("user_device")
-        if isinstance(device_val, str):
-            device_val = [device_val]
-        if isinstance(device_val, list):
-            for i, dev in enumerate(self.DEVICES):
-                if dev in device_val:
-                    vec[offset + i] = 1.0
-        offset += len(self.DEVICES)
+            print(
+                f"[MAB] Zaktualizowano konfigurację: algorytm={self.config.algorithm}, "
+                f"alpha={self.config.alpha}, epsilon={self.config.epsilon}, "
+                f"ucb_c={self.config.ucb_c}, warm_start={self.config.use_warm_start} "
+                f"(w={self.config.warm_start_weight})"
+            )
 
-        interests_val = data.get("interests") or data.get("user_interests") or []
-        if isinstance(interests_val, str):
-            interests_val = [interests_val]
-        if isinstance(interests_val, list):
-            for i, interest in enumerate(self.INTERESTS):
-                if interest in interests_val:
-                    vec[offset + i] = 1.0
+            return EngineConfigData(
+                algorithm=self.config.algorithm,
+                alpha=self.config.alpha,
+                epsilon=self.config.epsilon,
+                ucb_c=self.config.ucb_c,
+                warm_start_weight=self.config.warm_start_weight,
+                use_warm_start=self.config.use_warm_start,
+            )
 
-        return vec.reshape((self.d, 1))
+    def choose_ad(
+        self,
+        campaign_id: str,
+        user_context: str,
+        available_ads: List[str],
+    ) -> DecisionResult:
+        start_time = time.perf_counter()
+        context_vec = self.encoder.named_vector(user_context, include_bias=True)
 
-    def choose_ad(self, campaign_id, user_context, available_ads):
         if not available_ads:
-            return ""
-
-        x_t = self._context_to_vector(user_context, include_bias=True)
+            return DecisionResult(
+                selected_ad_id="",
+                algorithm=self.config.algorithm,
+                decision_mode="exploration",
+                compute_time_ms=0.0,
+                candidate_scores=[],
+                context_vector=context_vec,
+            )
 
         with self.lock:
-            best_ads = []
-            max_ucb = -float("inf")
-
+            bandit = self._active_bandit()
             for ad_id in available_ads:
-                self._ensure_ad_initialized(ad_id)
+                ad_ctx = self.ad_contexts.get(ad_id)
+                for b in self.bandits.values():
+                    b.ensure_ad(ad_id, ad_ctx)
 
-                A_a = self.A[ad_id]
-                b_a = self.b[ad_id]
+            selected_ad, decision_mode, evaluations = bandit.evaluate(
+                user_context=user_context,
+                available_ads=available_ads,
+                sample=True,
+            )
 
-                theta_a = np.linalg.solve(A_a, b_a)
-                A_inv_x = np.linalg.solve(A_a, x_t)
+            self.total_decisions += 1
+            if decision_mode == "exploration":
+                self.exploration_count += 1
+            else:
+                self.exploitation_count += 1
 
-                expected_reward = float(np.dot(theta_a.T, x_t)[0, 0])
-                uncertainty = self.alpha * float(np.sqrt(np.dot(x_t.T, A_inv_x)[0, 0]))
-                ucb_score = expected_reward + uncertainty
+            elapsed_ms = (time.perf_counter() - start_time) * 1000.0
+            algo_name = self.config.algorithm
 
-                if np.isclose(ucb_score, max_ucb, rtol=1e-7, atol=1e-9):
-                    best_ads.append(ad_id)
-                elif ucb_score > max_ucb:
-                    max_ucb = ucb_score
-                    best_ads = [ad_id]
+        print(
+            f"[{campaign_id}] {algo_name}: Wybrano {selected_ad[:8]}... "
+            f"(tryb={decision_mode}, czas={elapsed_ms:.3f} ms)"
+        )
 
-            selected_ad = random.choice(best_ads)
-            print(f"[{campaign_id}] LinUCB: Wybrano {selected_ad[:8]}... "
-                  f"(UCB: {max_ucb:.4f}, remisujących: {len(best_ads)})")
-            return selected_ad
-    def _apply_event_update(self, ad_id, event_type, user_context):
-        x_t = self._context_to_vector(user_context, include_bias=True)
+        return DecisionResult(
+            selected_ad_id=selected_ad,
+            algorithm=algo_name,
+            decision_mode=decision_mode,
+            compute_time_ms=elapsed_ms,
+            candidate_scores=evaluations,
+            context_vector=context_vec,
+        )
 
-        if event_type == "impression":
-            self.A[ad_id] += np.dot(x_t, x_t.T)
-            return True
-
-        if event_type == "click":
-            self.b[ad_id] += x_t
-            return True
-
-        return False
-
-    def update_stats(self, ad_id, event_type, user_context=""):
+    def update_stats(self, ad_id: str, event_type: str, user_context: str = "") -> None:
         if event_type not in ("impression", "click"):
             return
 
         with self.lock:
-            self._ensure_ad_initialized(ad_id)
-
-            updated = self._apply_event_update(
-                ad_id,
-                event_type,
-                user_context
-            )
+            ad_ctx = self.ad_contexts.get(ad_id)
+            updated = False
+            for bandit in self.bandits.values():
+                bandit.ensure_ad(ad_id, ad_ctx)
+                if bandit.update(ad_id, event_type, user_context):
+                    updated = True
 
         if updated:
-            print(
-                f"[LinUCB] Zaktualizowano model dla reklamy "
-                f"{ad_id[:8]}... ({event_type})"
+            print(f"[MAB] Zaktualizowano modele dla reklamy {ad_id[:8]}... ({event_type})")
+
+    def reset_model(
+        self,
+        keep_warm_start: bool = False,
+        ad_contexts: Optional[Dict[str, str]] = None,
+    ) -> str:
+        with self.lock:
+            if ad_contexts:
+                self.ad_contexts.update(ad_contexts)
+
+            for bandit in self.bandits.values():
+                bandit.reset()
+
+            self.total_decisions = 0
+            self.exploration_count = 0
+            self.exploitation_count = 0
+
+            if keep_warm_start:
+                for ad_id, ad_ctx in self.ad_contexts.items():
+                    for bandit in self.bandits.values():
+                        bandit.ensure_ad(ad_id, ad_ctx)
+                msg = (
+                    f"Zresetowano wyuczone wagi z zachowaniem warm-startu "
+                    f"({len(self.ad_contexts)} reklam)"
+                )
+            else:
+                linucb: LinUCBBandit = self.bandits["linucb"]  # type: ignore[assignment]
+                linucb.warm_started_ads.update(self.ad_contexts.keys())
+                for ad_id in self.ad_contexts.keys():
+                    for bandit in self.bandits.values():
+                        bandit.ensure_ad(ad_id, None)
+                msg = "Zresetowano wagi wszystkich modeli do stanu zimnego startu (cold start)"
+
+            print(f"[MAB] {msg}")
+            return msg
+
+    def get_model_state(
+        self,
+        campaign_id: str,
+        user_context: str,
+        available_ads: List[str],
+    ) -> ModelStateResult:
+        context_vec = self.encoder.named_vector(user_context, include_bias=True)
+
+        with self.lock:
+            bandit = self._active_bandit()
+            ad_list = list(available_ads) if available_ads else list(bandit.impressions.keys())
+
+            for ad_id in ad_list:
+                ad_ctx = self.ad_contexts.get(ad_id)
+                bandit.ensure_ad(ad_id, ad_ctx)
+
+            _, _, evaluations = bandit.evaluate(
+                user_context=user_context,
+                available_ads=ad_list,
+                sample=False,
+            )
+
+            exploration_ratio = (
+                self.exploration_count / self.total_decisions
+                if self.total_decisions > 0
+                else 0.0
+            )
+
+            cfg = EngineConfigData(
+                algorithm=self.config.algorithm,
+                alpha=self.config.alpha,
+                epsilon=self.config.epsilon,
+                ucb_c=self.config.ucb_c,
+                warm_start_weight=self.config.warm_start_weight,
+                use_warm_start=self.config.use_warm_start,
+            )
+
+            return ModelStateResult(
+                active_algorithm=self.config.algorithm,
+                config=cfg,
+                total_decisions=self.total_decisions,
+                exploration_count=self.exploration_count,
+                exploitation_count=self.exploitation_count,
+                exploration_ratio=exploration_ratio,
+                context_vector=context_vec,
+                ad_states=evaluations,
             )
 
     def hydrate(
-            self,
-            ad_contexts_map=None,
-            historical_events=None,
-            replace_all=False
-    ):
+        self,
+        ad_contexts_map: Optional[Dict[str, str]] = None,
+        historical_events: Optional[List[Dict[str, str]]] = None,
+        replace_all: bool = False,
+        feature_schema: Optional[Tuple[List[str], List[str], List[str]]] = None,
+    ) -> None:
         if ad_contexts_map is None:
             ad_contexts_map = {}
 
@@ -165,47 +335,56 @@ class LinUCBEngine:
             historical_events = []
 
         with self.lock:
+            if feature_schema is not None:
+                age_groups, devices, interests = feature_schema
+                if age_groups or devices or interests:
+                    self.encoder = FeatureEncoder(
+                        age_groups=age_groups if age_groups else self.encoder.age_groups,
+                        devices=devices if devices else self.encoder.devices,
+                        interests=interests if interests else self.encoder.interests,
+                    )
+                    linucb: LinUCBBandit = self.bandits["linucb"]  # type: ignore[assignment]
+                    linucb.encoder = self.encoder
+                    replace_all = True
 
             if replace_all:
-                self.A.clear()
-                self.b.clear()
-                self.warm_started_ads.clear()
+                self.ad_contexts.clear()
+                for bandit in self.bandits.values():
+                    bandit.reset()
+                self.total_decisions = 0
+                self.exploration_count = 0
+                self.exploitation_count = 0
 
-            # Inicjalizacja wszystkich reklam i zastosowanie warm-startu.
             for ad_id, ad_context in ad_contexts_map.items():
-                self._ensure_ad_initialized(
-                    ad_id,
-                    ad_context
-                )
+                self.ad_contexts[ad_id] = ad_context
+                for bandit in self.bandits.values():
+                    bandit.ensure_ad(ad_id, ad_context)
 
             restored_events = 0
-
-            # Odtworzenie historycznych aktualizacji modelu.
             for event in historical_events:
                 ad_id = event.get("ad_id")
                 event_type = event.get("event_type")
                 user_context = event.get("user_context") or "{}"
 
-                if not ad_id:
+                if not ad_id or event_type not in ("impression", "click"):
                     continue
 
-                if event_type not in ("impression", "click"):
-                    continue
+                ad_ctx = self.ad_contexts.get(ad_id) or ad_contexts_map.get(ad_id)
+                updated_any = False
+                for bandit in self.bandits.values():
+                    bandit.ensure_ad(ad_id, ad_ctx)
+                    if bandit.update(ad_id, event_type, user_context):
+                        updated_any = True
 
-                self._ensure_ad_initialized(
-                    ad_id,
-                    ad_contexts_map.get(ad_id)
-                )
-
-                if self._apply_event_update(
-                        ad_id,
-                        event_type,
-                        user_context
-                ):
+                if updated_any:
                     restored_events += 1
 
             print(
-                f"[LinUCB] Synchronizacja zakończona. "
-                f"Reklamy: {len(self.A)}, "
+                f"[MAB] Synchronizacja zakończona. "
+                f"Reklamy: {len(self.ad_contexts)}, "
                 f"odtworzone zdarzenia: {restored_events}"
             )
+
+
+# Zachowanie aliasu dla kompatybilności wstecznej
+LinUCBEngine = MabManager

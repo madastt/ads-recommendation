@@ -85,6 +85,32 @@ func (h *EventHandler) LogEvent(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if req.EventType == "click" {
+		if strings.TrimSpace(req.DecisionID) != "" {
+			_, _ = h.DB.ExecContext(
+				r.Context(),
+				`UPDATE ad_decisions
+				 SET clicked = TRUE, clicked_at = CURRENT_TIMESTAMP
+				 WHERE id = $1 AND ad_id = $2`,
+				req.DecisionID,
+				req.AdID,
+			)
+		} else {
+			_, _ = h.DB.ExecContext(
+				r.Context(),
+				`UPDATE ad_decisions
+				 SET clicked = TRUE, clicked_at = CURRENT_TIMESTAMP
+				 WHERE id = (
+					SELECT id FROM ad_decisions
+					WHERE ad_id = $1 AND clicked = FALSE
+					ORDER BY created_at DESC
+					LIMIT 1
+				 )`,
+				req.AdID,
+			)
+		}
+	}
+
 	notification := map[string]interface{}{
 		"type": "event",
 		"payload": map[string]interface{}{

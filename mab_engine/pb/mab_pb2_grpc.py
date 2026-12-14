@@ -49,6 +49,31 @@ class MabEngineStub:
                 request_serializer=mab__pb2.SyncRequest.SerializeToString,
                 response_deserializer=mab__pb2.SyncResponse.FromString,
                 _registered_method=True)
+        self.GetConfig = channel.unary_unary(
+                '/mab.MabEngine/GetConfig',
+                request_serializer=mab__pb2.Empty.SerializeToString,
+                response_deserializer=mab__pb2.EngineConfig.FromString,
+                _registered_method=True)
+        self.UpdateConfig = channel.unary_unary(
+                '/mab.MabEngine/UpdateConfig',
+                request_serializer=mab__pb2.EngineConfig.SerializeToString,
+                response_deserializer=mab__pb2.EngineConfig.FromString,
+                _registered_method=True)
+        self.ResetModel = channel.unary_unary(
+                '/mab.MabEngine/ResetModel',
+                request_serializer=mab__pb2.ResetModelRequest.SerializeToString,
+                response_deserializer=mab__pb2.ResetModelResponse.FromString,
+                _registered_method=True)
+        self.GetModelState = channel.unary_unary(
+                '/mab.MabEngine/GetModelState',
+                request_serializer=mab__pb2.ModelStateRequest.SerializeToString,
+                response_deserializer=mab__pb2.ModelStateResponse.FromString,
+                _registered_method=True)
+        self.RunSimulation = channel.unary_unary(
+                '/mab.MabEngine/RunSimulation',
+                request_serializer=mab__pb2.SimulationRequest.SerializeToString,
+                response_deserializer=mab__pb2.SimulationResponse.FromString,
+                _registered_method=True)
 
 
 class MabEngineServicer:
@@ -72,6 +97,36 @@ class MabEngineServicer:
         context.set_details('Method not implemented!')
         raise NotImplementedError('Method not implemented!')
 
+    def GetConfig(self, request, context):
+        """Missing associated documentation comment in .proto file."""
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def UpdateConfig(self, request, context):
+        """Missing associated documentation comment in .proto file."""
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def ResetModel(self, request, context):
+        """Missing associated documentation comment in .proto file."""
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def GetModelState(self, request, context):
+        """Missing associated documentation comment in .proto file."""
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def RunSimulation(self, request, context):
+        """Missing associated documentation comment in .proto file."""
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
 
 def add_MabEngineServicer_to_server(servicer, server):
     rpc_method_handlers = {
@@ -89,6 +144,31 @@ def add_MabEngineServicer_to_server(servicer, server):
                     servicer.SyncState,
                     request_deserializer=mab__pb2.SyncRequest.FromString,
                     response_serializer=mab__pb2.SyncResponse.SerializeToString,
+            ),
+            'GetConfig': grpc.unary_unary_rpc_method_handler(
+                    servicer.GetConfig,
+                    request_deserializer=mab__pb2.Empty.FromString,
+                    response_serializer=mab__pb2.EngineConfig.SerializeToString,
+            ),
+            'UpdateConfig': grpc.unary_unary_rpc_method_handler(
+                    servicer.UpdateConfig,
+                    request_deserializer=mab__pb2.EngineConfig.FromString,
+                    response_serializer=mab__pb2.EngineConfig.SerializeToString,
+            ),
+            'ResetModel': grpc.unary_unary_rpc_method_handler(
+                    servicer.ResetModel,
+                    request_deserializer=mab__pb2.ResetModelRequest.FromString,
+                    response_serializer=mab__pb2.ResetModelResponse.SerializeToString,
+            ),
+            'GetModelState': grpc.unary_unary_rpc_method_handler(
+                    servicer.GetModelState,
+                    request_deserializer=mab__pb2.ModelStateRequest.FromString,
+                    response_serializer=mab__pb2.ModelStateResponse.SerializeToString,
+            ),
+            'RunSimulation': grpc.unary_unary_rpc_method_handler(
+                    servicer.RunSimulation,
+                    request_deserializer=mab__pb2.SimulationRequest.FromString,
+                    response_serializer=mab__pb2.SimulationResponse.SerializeToString,
             ),
     }
     generic_handler = grpc.method_handlers_generic_handler(
@@ -172,6 +252,141 @@ class MabEngine:
             '/mab.MabEngine/SyncState',
             mab__pb2.SyncRequest.SerializeToString,
             mab__pb2.SyncResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def GetConfig(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/mab.MabEngine/GetConfig',
+            mab__pb2.Empty.SerializeToString,
+            mab__pb2.EngineConfig.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def UpdateConfig(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/mab.MabEngine/UpdateConfig',
+            mab__pb2.EngineConfig.SerializeToString,
+            mab__pb2.EngineConfig.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def ResetModel(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/mab.MabEngine/ResetModel',
+            mab__pb2.ResetModelRequest.SerializeToString,
+            mab__pb2.ResetModelResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def GetModelState(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/mab.MabEngine/GetModelState',
+            mab__pb2.ModelStateRequest.SerializeToString,
+            mab__pb2.ModelStateResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def RunSimulation(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/mab.MabEngine/RunSimulation',
+            mab__pb2.SimulationRequest.SerializeToString,
+            mab__pb2.SimulationResponse.FromString,
             options,
             channel_credentials,
             insecure,

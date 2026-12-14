@@ -1,17 +1,21 @@
-import React, { useState, useEffect } from 'react';
-import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts';
-import axios from 'axios';
+import { useState, useEffect } from 'react';
+import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts';
+import { apiClient } from '../api/client';
 
 export default function ApiDashboard() {
     const [stats, setStats] = useState(null);
+    const [error, setError] = useState('');
 
     useEffect(() => {
-        const fetchStats = () => {
-            axios.get('/api/v1/admin/stats/api', {
-                headers: { Authorization: `Bearer ${localStorage.getItem('jwt_token')}` }
-            })
-            .then(res => setStats(res.data))
-            .catch(err => console.error("Błąd pobierania statystyk:", err));
+        const fetchStats = async () => {
+            try {
+                const res = await apiClient.get('/admin/stats/api');
+                setStats(res.data);
+                setError('');
+            } catch (err) {
+                console.error('Błąd pobierania statystyk:', err);
+                setError('Nie udało się pobrać statystyk API.');
+            }
         };
 
         fetchStats();
@@ -19,40 +23,59 @@ export default function ApiDashboard() {
         return () => clearInterval(interval);
     }, []);
 
-    if (!stats) return <div style={{ padding: '20px' }}>Ładowanie logów...</div>;
-
     return (
-        <div style={{ fontFamily: 'sans-serif', padding: '20px', background: '#f4f6f9', minHeight: '100vh' }}>
-            <h2 style={{ color: '#333' }}>⚙Obserwowalność Systemu (Observability)</h2>
-
-            <div style={{ display: 'flex', gap: '20px', marginBottom: '30px' }}>
-                <div style={{ padding: '20px', background: 'white', borderLeft: '4px solid #3b82f6', borderRadius: '8px', flex: 1, boxShadow: '0 2px 4px rgba(0,0,0,0.05)' }}>
-                    <h3 style={{ margin: '0 0 10px 0', color: '#666', fontSize: '1rem' }}>Suma Zapytań</h3>
-                    <p style={{ margin: 0, fontSize: '2.5rem', fontWeight: 'bold', color: '#1a1a1a' }}>
-                        {stats.total_requests}
-                    </p>
-                </div>
-                <div style={{ padding: '20px', background: 'white', borderLeft: '4px solid #10b981', borderRadius: '8px', flex: 1, boxShadow: '0 2px 4px rgba(0,0,0,0.05)' }}>
-                    <h3 style={{ margin: '0 0 10px 0', color: '#666', fontSize: '1rem' }}>Średni Czas Przetwarzania</h3>
-                    <p style={{ margin: 0, fontSize: '2.5rem', fontWeight: 'bold', color: stats.avg_latency_ms > 100 ? '#ef4444' : '#1a1a1a' }}>
-                        {stats.avg_latency_ms} ms
-                    </p>
+        <div className="admin-page">
+            <div className="admin-page-header">
+                <div>
+                    <h1>Obserwowalność API</h1>
+                    <p>Monitorowanie obciążenia, liczby żądań oraz średniego czasu odpowiedzi serwera REST API (odświeżanie co 5 s).</p>
                 </div>
             </div>
 
-            <div style={{ background: 'white', padding: '20px', borderRadius: '8px', boxShadow: '0 2px 4px rgba(0,0,0,0.05)' }}>
-                <h3 style={{ marginTop: 0, color: '#333' }}>Najbardziej Obciążone Endpointy</h3>
-                <div style={{ height: '300px', width: '100%' }}>
-                    <ResponsiveContainer width="100%" height="100%">
-                        <BarChart data={stats.top_endpoints} layout="vertical" margin={{ top: 5, right: 30, left: 20, bottom: 5 }}>
-                            <XAxis type="number" />
-                            <YAxis dataKey="path" type="category" width={150} tick={{ fontSize: 12 }} />
-                            <Tooltip />
-                            <Bar dataKey="calls" fill="#3b82f6" name="Liczba wywołań" radius={[0, 4, 4, 0]} />
-                        </BarChart>
-                    </ResponsiveContainer>
-                </div>
-            </div>
+            {error && <div className="admin-alert is-error">{error}</div>}
+
+            {!stats ? (
+                <div className="admin-card">Ładowanie statystyk API...</div>
+            ) : (
+                <>
+                    <div className="admin-kpi-grid">
+                        <div className="admin-kpi-card">
+                            <div className="admin-kpi-label">Suma zapytań API</div>
+                            <div className="admin-kpi-value">{stats.total_requests}</div>
+                            <div className="admin-kpi-sub">Wszystkie zarejestrowane wywołania</div>
+                        </div>
+
+                        <div className={`admin-kpi-card ${stats.avg_latency_ms > 100 ? 'is-warning' : 'is-success'}`}>
+                            <div className="admin-kpi-label">Średni czas przetwarzania</div>
+                            <div className="admin-kpi-value">{stats.avg_latency_ms} ms</div>
+                            <div className="admin-kpi-sub">Średnia latencja odpowiedzi HTTP</div>
+                        </div>
+                    </div>
+
+                    <div className="admin-card">
+                        <h2>Najbardziej obciążone punkty końcowe (Top 5)</h2>
+                        {!stats.top_endpoints || stats.top_endpoints.length === 0 ? (
+                            <p style={{ color: '#667085' }}>Brak zarejestrowanych wywołań endpointów.</p>
+                        ) : (
+                            <div style={{ height: '320px', width: '100%' }}>
+                                <ResponsiveContainer width="100%" height="100%">
+                                    <BarChart
+                                        data={stats.top_endpoints}
+                                        layout="vertical"
+                                        margin={{ top: 8, right: 30, left: 20, bottom: 8 }}
+                                    >
+                                        <CartesianGrid strokeDasharray="3 3" stroke="#e5eaf2" />
+                                        <XAxis type="number" />
+                                        <YAxis dataKey="path" type="category" width={220} tick={{ fontSize: 12 }} />
+                                        <Tooltip />
+                                        <Bar dataKey="calls" fill="#2563eb" name="Liczba wywołań" radius={[0, 6, 6, 0]} />
+                                    </BarChart>
+                                </ResponsiveContainer>
+                            </div>
+                        )}
+                    </div>
+                </>
+            )}
         </div>
     );
 }

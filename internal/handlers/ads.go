@@ -255,6 +255,7 @@ func (h *AdHandler) GetPublicAdDecision(w http.ResponseWriter, r *http.Request) 
 	device := params.Get("device")
 	ageGroup := params.Get("age_group")
 	interests := params["interests"]
+	debugMode := strings.EqualFold(params.Get("debug"), "true") || params.Get("debug") == "1"
 
 	if device == "" {
 		device = "desktop"
@@ -264,25 +265,12 @@ func (h *AdHandler) GetPublicAdDecision(w http.ResponseWriter, r *http.Request) 
 		ageGroup = "18-25"
 	}
 
-	validDevices := map[string]bool{
-		"desktop": true,
-		"mobile":  true,
-		"tablet":  true,
-	}
-
-	validAgeGroups := map[string]bool{
-		"18-25": true,
-		"26-35": true,
-		"36-50": true,
-		"50+":   true,
-	}
-
-	validInterests := map[string]bool{
-		"electronics": true,
-		"gaming":      true,
-		"fashion":     true,
-		"books":       true,
-		"sport":       true,
+	validAgeGroups, validDevices, validInterests, err := LoadActiveFeatureMaps(h.DB)
+	if err != nil {
+		log.Printf("Ostrzeżenie: błąd odczytu słownika cech, używam wartości domyślnych: %v", err)
+		validDevices = map[string]bool{"desktop": true, "mobile": true, "tablet": true}
+		validAgeGroups = map[string]bool{"18-25": true, "26-35": true, "36-50": true, "50+": true}
+		validInterests = map[string]bool{"electronics": true, "gaming": true, "fashion": true, "books": true, "sport": true}
 	}
 
 	if !validDevices[device] || !validAgeGroups[ageGroup] {
@@ -361,7 +349,15 @@ func (h *AdHandler) GetPublicAdDecision(w http.ResponseWriter, r *http.Request) 
 
 	if len(ads) == 0 {
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode([]models.Ad{})
+		if debugMode {
+			_ = json.NewEncoder(w).Encode(map[string]interface{}{
+				"decision_id": "",
+				"ad":          nil,
+				"debug":       nil,
+			})
+			return
+		}
+		_ = json.NewEncoder(w).Encode([]models.Ad{})
 		return
 	}
 
@@ -371,6 +367,7 @@ func (h *AdHandler) GetPublicAdDecision(w http.ResponseWriter, r *http.Request) 
 		AvailableAdIds: adIDs,
 	}
 
+	decisionStart := time.Now()
 	ctx, cancel := context.WithTimeout(context.Background(), 250*time.Millisecond)
 	defer cancel()
 
@@ -380,13 +377,18 @@ func (h *AdHandler) GetPublicAdDecision(w http.ResponseWriter, r *http.Request) 
 		http.Error(w, "Silnik analityczny nie odpowiedział na czas", http.StatusInternalServerError)
 		return
 	}
+	totalLatencyMs := float64(time.Since(decisionStart).Microseconds()) / 1000.0
+	recordedLatencyMs := totalLatencyMs
+	if resp.ComputeTimeMs > 0 {
+		recordedLatencyMs = resp.ComputeTimeMs
+	}
 
+	adByID := make(map[string]models.Ad, len(ads))
 	var chosenAd models.Ad
-
 	for _, a := range ads {
+		adByID[a.ID] = a
 		if a.ID == resp.SelectedAdId {
 			chosenAd = a
-			break
 		}
 	}
 
@@ -395,6 +397,75 @@ func (h *AdHandler) GetPublicAdDecision(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
+	algorithmName := resp.Algorithm
+	if algorithmName == "" {
+		algorithmName = "linucb"
+	}
+	decisionMode := resp.DecisionMode
+	if decisionMode == "" {
+		decisionMode = "exploration"
+	}
+
+	var decisionID string
+	err = h.DB.QueryRowContext(
+		r.Context(),
+		`INSERT INTO ad_decisions (campaign_id, ad_id, algorithm, decision_mode, latency_ms, user_context)
+		 VALUES ($1, $2, $3, $4, $5, $6)
+		 RETURNING id::text`,
+		campaignID,
+		chosenAd.ID,
+		algorithmName,
+		decisionMode,
+		recordedLatencyMs,
+		string(contextJSON),
+	).Scan(&decisionID)
+	if err != nil {
+		log.Printf("Ostrzeżenie: nie udało się zapisać historii decyzji: %v", err)
+	} else {
+		chosenAd.DecisionID = decisionID
+	}
+
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode([]models.Ad{chosenAd})
+	if debugMode {
+		contextVec := make([]FeatureEntryJSON, 0, len(resp.ContextVector))
+		for _, f := range resp.ContextVector {
+			contextVec = append(contextVec, FeatureEntryJSON{Name: f.Name, Value: f.Value})
+		}
+
+		candidates := make([]EnrichedAdState, 0, len(resp.CandidateScores))
+		for _, s := range resp.CandidateScores {
+			meta := adByID[s.AdId]
+			candidates = append(candidates, EnrichedAdState{
+				AdID:            s.AdId,
+				ImageURL:        meta.ImageURL,
+				ContextFeatures: meta.ContextFeatures,
+				ExpectedReward:  s.ExpectedReward,
+				Uncertainty:     s.Uncertainty,
+				TotalScore:      s.TotalScore,
+				Impressions:     s.Impressions,
+				Clicks:          s.Clicks,
+				EmpiricalCTR:    s.EmpiricalCtr,
+				AlphaParam:      s.AlphaParam,
+				BetaParam:       s.BetaParam,
+				Selected:        s.Selected,
+			})
+		}
+
+		_ = json.NewEncoder(w).Encode(map[string]interface{}{
+			"decision_id": decisionID,
+			"ad":          chosenAd,
+			"debug": map[string]interface{}{
+				"algorithm":        algorithmName,
+				"decision_mode":    decisionMode,
+				"compute_time_ms":  resp.ComputeTimeMs,
+				"total_latency_ms": totalLatencyMs,
+				"user_context":     userContext,
+				"context_vector":   contextVec,
+				"candidates":       candidates,
+			},
+		})
+		return
+	}
+
+	_ = json.NewEncoder(w).Encode([]models.Ad{chosenAd})
 }
