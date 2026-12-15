@@ -106,7 +106,7 @@ export default function MabStatePage() {
     };
 
     const chartData = (modelState?.ad_states || []).map((ad, idx) => ({
-        name: `Kreacja #${idx + 1} (${ad.ad_id.slice(0, 6)})`,
+        name: `Kreacja #${idx + 1}`,
         expected: Number((ad.expected_reward * 100).toFixed(2)),
         uncertainty: Number((ad.uncertainty * 100).toFixed(2)),
         totalScore: Number((ad.total_score * 100).toFixed(2)),
@@ -218,13 +218,13 @@ export default function MabStatePage() {
                             </div>
                         </div>
 
-                        <div className="admin-kpi-card is-purple">
+                        <div className="admin-kpi-card">
                             <div className="admin-kpi-label">Decyzje od ostatniego resetu</div>
                             <div className="admin-kpi-value">{totalDecisions}</div>
                             <div className="admin-kpi-sub">Łączna liczba wywołań GetNextAd</div>
                         </div>
 
-                        <div className="admin-kpi-card is-success">
+                        <div className="admin-kpi-card">
                             <div className="admin-kpi-label">Eksploatacja</div>
                             <div className="admin-kpi-value">
                                 {totalDecisions > 0 ? `${(((modelState.exploitation_count || 0) / totalDecisions) * 100).toFixed(1)}%` : '0%'}
@@ -232,7 +232,7 @@ export default function MabStatePage() {
                             <div className="admin-kpi-sub">{modelState.exploitation_count || 0} decyzji zachłannych</div>
                         </div>
 
-                        <div className="admin-kpi-card is-warning">
+                        <div className="admin-kpi-card">
                             <div className="admin-kpi-label">Eksploracja</div>
                             <div className="admin-kpi-value">
                                 {totalDecisions > 0 ? `${((modelState.exploration_ratio || 0) * 100).toFixed(1)}%` : '0%'}
@@ -319,12 +319,18 @@ export default function MabStatePage() {
                                             <td colSpan={isThompson ? 8 : 7} style={{ color: '#667085' }}>Brak kreacji w kampanii.</td>
                                         </tr>
                                     ) : (
-                                        modelState.ad_states.map((ad) => (
+                                        modelState.ad_states.map((ad, idx) => (
                                             <tr key={ad.ad_id}>
                                                 <td>
-                                                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                                                        {ad.image_url && <img src={ad.image_url} alt="" className="admin-thumb" />}
-                                                        <code style={{ fontSize: '0.8rem' }}>{ad.ad_id.slice(0, 8)}…</code>
+                                                    <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                                                        {ad.image_url && (
+                                                            <img
+                                                                src={ad.image_url}
+                                                                alt={`Kreacja #${idx + 1}`}
+                                                                className="admin-thumb admin-thumb-lg"
+                                                            />
+                                                        )}
+                                                        <strong style={{ whiteSpace: 'nowrap' }}>Kreacja #{idx + 1}</strong>
                                                     </div>
                                                 </td>
                                                 <td><strong>{(ad.expected_reward * 100).toFixed(2)}%</strong></td>

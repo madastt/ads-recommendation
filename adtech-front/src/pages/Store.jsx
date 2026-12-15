@@ -414,24 +414,20 @@ export default function Store() {
                             borderBottom: '1px solid #334155',
                         }}
                     >
-                        <div>
-                            <h2 style={{ margin: 0, fontSize: '1.1rem', color: '#f8fafc' }}>
-                                Inspektor decyzji MAB (Nakładka diagnostyczna)
-                            </h2>
-                            <span style={{ fontSize: '0.8rem', color: '#94a3b8' }}>
-                                ID decyzji: <code>{decisionId || '—'}</code>
-                            </span>
-                        </div>
+                        <h2 style={{ margin: 0, fontSize: '1.1rem', color: '#f8fafc' }}>
+                            Inspektor decyzji MAB (Nakładka diagnostyczna)
+                        </h2>
 
                         <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
                             <span
                                 style={{
                                     padding: '4px 10px',
                                     borderRadius: '999px',
-                                    background: '#1d4ed8',
-                                    color: '#fff',
+                                    background: '#1e3a8a',
+                                    border: '1px solid #3b82f6',
+                                    color: '#dbeafe',
                                     fontSize: '0.8rem',
-                                    fontWeight: 700,
+                                    fontWeight: 600,
                                 }}
                             >
                                 Algorytm: {debugInfo.algorithm}
@@ -440,10 +436,11 @@ export default function Store() {
                                 style={{
                                     padding: '4px 10px',
                                     borderRadius: '999px',
-                                    background: debugInfo.decision_mode === 'exploitation' ? '#7c3aed' : '#d97706',
-                                    color: '#fff',
+                                    background: debugInfo.decision_mode === 'exploitation' ? 'rgba(37, 99, 235, 0.22)' : '#1e293b',
+                                    border: debugInfo.decision_mode === 'exploitation' ? '1px solid #60a5fa' : '1px solid #475569',
+                                    color: debugInfo.decision_mode === 'exploitation' ? '#bfdbfe' : '#e2e8f0',
                                     fontSize: '0.8rem',
-                                    fontWeight: 700,
+                                    fontWeight: 600,
                                 }}
                             >
                                 Tryb: {debugInfo.decision_mode === 'exploitation' ? 'Eksploatacja' : 'Eksploracja'}
@@ -511,24 +508,30 @@ export default function Store() {
                                                 key={cand.ad_id}
                                                 style={{
                                                     borderBottom: '1px solid #1e293b',
-                                                    background: cand.selected ? 'rgba(37, 99, 235, 0.22)' : 'transparent',
+                                                    background: cand.selected ? 'rgba(37, 99, 235, 0.16)' : 'transparent',
                                                 }}
                                             >
                                                 <td style={{ padding: '8px' }}>
-                                                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                                                        {cand.image_url && (
-                                                            <img
-                                                                src={cand.image_url}
-                                                                alt=""
-                                                                style={{ width: '48px', height: '30px', objectFit: 'cover', borderRadius: '4px' }}
-                                                            />
-                                                        )}
-                                                        <code>{cand.ad_id.slice(0, 8)}…</code>
-                                                    </div>
+                                                    {cand.image_url ? (
+                                                        <img
+                                                            src={cand.image_url}
+                                                            alt="Podgląd kreacji"
+                                                            style={{
+                                                                width: '112px',
+                                                                height: '68px',
+                                                                objectFit: 'cover',
+                                                                borderRadius: '6px',
+                                                                border: '1px solid #334155',
+                                                                display: 'block',
+                                                            }}
+                                                        />
+                                                    ) : (
+                                                        <span style={{ color: '#64748b', fontSize: '0.8rem' }}>Brak podglądu</span>
+                                                    )}
                                                 </td>
                                                 <td style={{ padding: '8px' }}>{(cand.expected_reward * 100).toFixed(2)}%</td>
                                                 <td style={{ padding: '8px' }}>+{(cand.uncertainty * 100).toFixed(2)}%</td>
-                                                <td style={{ padding: '8px', fontWeight: 700, color: '#60a5fa' }}>
+                                                <td style={{ padding: '8px', fontWeight: 700, color: '#93c5fd' }}>
                                                     {(cand.total_score * 100).toFixed(2)}%
                                                 </td>
                                                 <td style={{ padding: '8px' }}>{cand.clicks} / {cand.impressions}</td>
@@ -536,15 +539,16 @@ export default function Store() {
                                                     {cand.selected ? (
                                                         <span
                                                             style={{
-                                                                padding: '3px 8px',
+                                                                padding: '3px 9px',
                                                                 borderRadius: '999px',
-                                                                background: '#16a34a',
-                                                                color: '#fff',
+                                                                background: 'rgba(22, 163, 74, 0.2)',
+                                                                border: '1px solid rgba(34, 197, 94, 0.45)',
+                                                                color: '#86efac',
                                                                 fontSize: '0.75rem',
-                                                                fontWeight: 700,
+                                                                fontWeight: 600,
                                                             }}
                                                         >
-                                                            WYBRANA
+                                                            Wybrana
                                                         </span>
                                                     ) : (
                                                         <span style={{ color: '#64748b', fontSize: '0.78rem' }}>Odrzucona</span>

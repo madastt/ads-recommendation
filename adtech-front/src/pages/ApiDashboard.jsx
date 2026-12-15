@@ -45,10 +45,16 @@ export default function ApiDashboard() {
                             <div className="admin-kpi-sub">Wszystkie zarejestrowane wywołania</div>
                         </div>
 
-                        <div className={`admin-kpi-card ${stats.avg_latency_ms > 100 ? 'is-warning' : 'is-success'}`}>
+                        <div className="admin-kpi-card">
                             <div className="admin-kpi-label">Średni czas przetwarzania</div>
-                            <div className="admin-kpi-value">{stats.avg_latency_ms} ms</div>
-                            <div className="admin-kpi-sub">Średnia latencja odpowiedzi HTTP</div>
+                            <div className={`admin-kpi-value ${stats.avg_latency_ms > 100 ? 'is-warning' : ''}`}>
+                                {stats.avg_latency_ms} ms
+                            </div>
+                            <div className="admin-kpi-sub">
+                                {stats.avg_latency_ms > 100
+                                    ? 'Podwyższona latencja odpowiedzi HTTP (> 100 ms)'
+                                    : 'Średnia latencja odpowiedzi HTTP'}
+                            </div>
                         </div>
                     </div>
 

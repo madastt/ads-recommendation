@@ -88,18 +88,18 @@ export default function DecisionHistoryPage() {
                     <div className="admin-kpi-label">Łącznie decyzji (filtr)</div>
                     <div className="admin-kpi-value">{summary.total}</div>
                 </div>
-                <div className="admin-kpi-card is-success">
+                <div className="admin-kpi-card">
                     <div className="admin-kpi-label">Zakończone kliknięciem</div>
                     <div className="admin-kpi-value">{summary.clicked_count}</div>
                     <div className="admin-kpi-sub">
                         CTR: {summary.total > 0 ? `${((summary.clicked_count / summary.total) * 100).toFixed(2)}%` : '0.00%'}
                     </div>
                 </div>
-                <div className="admin-kpi-card is-warning">
+                <div className="admin-kpi-card">
                     <div className="admin-kpi-label">Tylko wyświetlenie</div>
                     <div className="admin-kpi-value">{summary.impression_only_count}</div>
                 </div>
-                <div className="admin-kpi-card is-purple">
+                <div className="admin-kpi-card">
                     <div className="admin-kpi-label">Śr. czas odpowiedzi silnika</div>
                     <div className="admin-kpi-value">{Number(summary.avg_latency_ms || 0).toFixed(2)} ms</div>
                 </div>
@@ -182,15 +182,18 @@ export default function DecisionHistoryPage() {
                                                 </td>
                                                 <td>{rec.campaign_name}</td>
                                                 <td>
-                                                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                                                        {rec.image_url && <img src={rec.image_url} alt="" className="admin-thumb" />}
-                                                        <code style={{ fontSize: '0.78rem' }}>{rec.ad_id.slice(0, 8)}…</code>
-                                                    </div>
+                                                    {rec.image_url ? (
+                                                        <img src={rec.image_url} alt="Wybrana kreacja" className="admin-thumb admin-thumb-md" />
+                                                    ) : (
+                                                        <span style={{ color: '#667085', fontSize: '0.82rem' }}>Brak podglądu</span>
+                                                    )}
                                                 </td>
                                                 <td>
-                                                    <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-                                                        <span className="admin-badge is-blue">{rec.algorithm}</span>
-                                                        <span className={`admin-badge ${rec.decision_mode === 'exploitation' ? 'is-purple' : 'is-amber'}`}>
+                                                    <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center' }}>
+                                                        <span style={{ fontWeight: 600, fontSize: '0.84rem', color: '#1e293b' }}>
+                                                            {rec.algorithm}
+                                                        </span>
+                                                        <span className={`admin-badge ${rec.decision_mode === 'exploitation' ? 'is-blue' : ''}`}>
                                                             {rec.decision_mode === 'exploitation' ? 'Eksploatacja' : 'Eksploracja'}
                                                         </span>
                                                     </div>

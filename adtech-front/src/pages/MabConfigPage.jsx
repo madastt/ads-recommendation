@@ -6,35 +6,30 @@ const ALGORITHMS = [
         id: 'linucb',
         name: 'LinUCB (Contextual Bandit)',
         tag: 'Kontekstowy',
-        badgeClass: 'is-blue',
         desc: 'Regresja grzbietowa uwzględniająca cechy użytkownika (wiek, urządzenie, zainteresowania) oraz bonus niepewności sterowany parametrem α.',
     },
     {
         id: 'ucb',
         name: 'UCB1 (Upper Confidence Bound)',
         tag: 'Przedziały ufności',
-        badgeClass: 'is-purple',
         desc: 'Optymizm w obliczu niepewności: równoważy historyczny CTR kreacji z członem eksploracyjnym skalowanym parametrem c.',
     },
     {
         id: 'thompson_sampling',
         name: 'Thompson Sampling',
         tag: 'Bayesowski',
-        badgeClass: 'is-green',
         desc: 'Utrzymuje dla każdej kreacji rozkład Beta(α, β) i losuje próbne prawdopodobieństwo kliknięcia z rozkładu a posteriori.',
     },
     {
         id: 'epsilon_greedy',
         name: 'Epsilon-Greedy (ε-greedy)',
         tag: 'Stochastyczny',
-        badgeClass: 'is-amber',
         desc: 'Z prawdopodobieństwem 1−ε wybiera kreację o najwyższym CTR, a z prawdopodobieństwem ε eksploruje losową kreację.',
     },
     {
         id: 'random',
         name: 'Random (Bazowy / A/B)',
         tag: 'Bazowy',
-        badgeClass: '',
         desc: 'Równomierny losowy podział ruchu między dostępne kreacje — punkt odniesienia do oceny skuteczności algorytmów MAB.',
     },
 ];
@@ -183,7 +178,7 @@ export default function MabConfigPage() {
                                             />
                                             <strong style={{ fontSize: '0.94rem' }}>{algo.name}</strong>
                                         </div>
-                                        <span className={`admin-badge ${algo.badgeClass}`}>{algo.tag}</span>
+                                        <span className={`admin-badge ${selected ? 'is-blue' : ''}`}>{algo.tag}</span>
                                     </div>
                                     <p style={{ margin: 0, fontSize: '0.82rem', color: '#475569' }}>{algo.desc}</p>
                                 </label>
@@ -201,7 +196,7 @@ export default function MabConfigPage() {
                             gap: '18px',
                         }}
                     >
-                        <div style={{ padding: '14px', borderRadius: '10px', background: config.algorithm === 'linucb' ? '#f0f7ff' : '#f8fafc', border: '1px solid #e5eaf2' }}>
+                        <div style={{ padding: '14px', borderRadius: '10px', background: config.algorithm === 'linucb' ? '#f0f7ff' : '#f8fafc', border: config.algorithm === 'linucb' ? '1px solid #bfdbfe' : '1px solid #e5eaf2' }}>
                             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px' }}>
                                 <label htmlFor="param-alpha" style={{ fontWeight: 700 }}>LinUCB: współczynnik eksploracji (α)</label>
                                 <strong>{Number(config.alpha).toFixed(2)}</strong>
@@ -222,7 +217,7 @@ export default function MabConfigPage() {
                             </div>
                         </div>
 
-                        <div style={{ padding: '14px', borderRadius: '10px', background: config.algorithm === 'epsilon_greedy' ? '#fffbeb' : '#f8fafc', border: '1px solid #e5eaf2' }}>
+                        <div style={{ padding: '14px', borderRadius: '10px', background: config.algorithm === 'epsilon_greedy' ? '#f0f7ff' : '#f8fafc', border: config.algorithm === 'epsilon_greedy' ? '1px solid #bfdbfe' : '1px solid #e5eaf2' }}>
                             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px' }}>
                                 <label htmlFor="param-epsilon" style={{ fontWeight: 700 }}>Epsilon-Greedy: współczynnik ε</label>
                                 <strong>{(Number(config.epsilon) * 100).toFixed(0)}% ({Number(config.epsilon).toFixed(2)})</strong>
@@ -243,7 +238,7 @@ export default function MabConfigPage() {
                             </div>
                         </div>
 
-                        <div style={{ padding: '14px', borderRadius: '10px', background: config.algorithm === 'ucb' ? '#f5f3ff' : '#f8fafc', border: '1px solid #e5eaf2' }}>
+                        <div style={{ padding: '14px', borderRadius: '10px', background: config.algorithm === 'ucb' ? '#f0f7ff' : '#f8fafc', border: config.algorithm === 'ucb' ? '1px solid #bfdbfe' : '1px solid #e5eaf2' }}>
                             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px' }}>
                                 <label htmlFor="param-ucbc" style={{ fontWeight: 700 }}>UCB1: stała eksploracji (c)</label>
                                 <strong>{Number(config.ucb_c).toFixed(2)}</strong>

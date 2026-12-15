@@ -85,6 +85,7 @@ export default function MabSimulatorPage() {
     const [campaignId, setCampaignId] = useState('');
     const [ads, setAds] = useState([]);
     const [loadingAds, setLoadingAds] = useState(false);
+    const [featureLabels, setFeatureLabels] = useState({});
 
     const [profiles, setProfiles] = useState(DEFAULT_PROFILES);
     const [ctrMatrix, setCtrMatrix] = useState({});
@@ -109,6 +110,16 @@ export default function MabSimulatorPage() {
                 if (active) setCampaignId(active.id);
             })
             .catch(() => setError('Nie udało się pobrać listy kampanii.'));
+
+        apiClient.get('/public/context-features')
+            .then((res) => {
+                const map = {};
+                (res.data?.items || []).forEach((item) => {
+                    map[item.feature_key] = item.label;
+                });
+                setFeatureLabels(map);
+            })
+            .catch(() => {});
     }, []);
 
     useEffect(() => {
@@ -363,7 +374,7 @@ export default function MabSimulatorPage() {
                                         {ads.map((ad, idx) => (
                                             <th key={ad.id}>
                                                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                                                    {ad.image_url && <img src={ad.image_url} alt="" className="admin-thumb" style={{ width: '40px', height: '26px' }} />}
+                                                    {ad.image_url && <img src={ad.image_url} alt={`Kreacja #${idx + 1}`} className="admin-thumb" />}
                                                     <span>Kreacja #{idx + 1}</span>
                                                 </div>
                                             </th>
@@ -376,7 +387,7 @@ export default function MabSimulatorPage() {
                                             <td>
                                                 <strong>{prof.label}</strong>
                                                 <div style={{ fontSize: '0.76rem', color: '#667085' }}>
-                                                    {prof.user_context.interests.join(', ')}
+                                                    {prof.user_context.interests.map((k) => featureLabels[k] || k).join(', ')}
                                                 </div>
                                             </td>
                                             <td>

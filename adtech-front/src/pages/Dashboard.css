@@ -211,9 +211,13 @@
     box-shadow: 0 4px 12px rgb(16 24 40 / 6%);
 }
 
+.dashboard .campaign-card:has(.campaign-item.is-selected) {
+    border-color: #93c5fd !important;
+    box-shadow: 0 1px 3px rgba(37, 99, 235, 0.08);
+}
+
 .dashboard .campaign-item {
     padding: 14px !important;
-    border-left: 4px solid transparent !important;
     background: var(--surface) !important;
     cursor: pointer;
     transition: background-color 150ms ease, border-color 150ms ease;
@@ -224,7 +228,6 @@
 }
 
 .dashboard .campaign-item.is-selected {
-    border-left-color: var(--primary) !important;
     background: #eff6ff !important;
 }
 
