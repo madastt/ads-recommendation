@@ -74,7 +74,7 @@ export default function DecisionHistoryPage() {
             <div className="admin-page-header">
                 <div>
                     <h1>Historia decyzji serwowania reklam</h1>
-                    <p>Rejestr ostatnich żądań wyboru reklamy wraz ze statusem interakcji, aktywnym algorytmem, czasem odpowiedzi i kontekstem użytkownika.</p>
+                    <p>Rejestr ostatnich żądań wyboru reklamy wraz ze statusem interakcji, aktywnym algorytmem, czasem decyzji algorytmu i kontekstem użytkownika.</p>
                 </div>
                 <button type="button" className="admin-btn admin-btn-secondary" onClick={fetchDecisions}>
                     Odśwież
@@ -100,7 +100,7 @@ export default function DecisionHistoryPage() {
                     <div className="admin-kpi-value">{summary.impression_only_count}</div>
                 </div>
                 <div className="admin-kpi-card">
-                    <div className="admin-kpi-label">Śr. czas odpowiedzi silnika</div>
+                    <div className="admin-kpi-label">Śr. czas decyzji algorytmu</div>
                     <div className="admin-kpi-value">{Number(summary.avg_latency_ms || 0).toFixed(2)} ms</div>
                 </div>
             </div>
@@ -160,7 +160,7 @@ export default function DecisionHistoryPage() {
                                     <th>Kampania</th>
                                     <th>Wybrana kreacja</th>
                                     <th>Algorytm i tryb</th>
-                                    <th>Czas odp.</th>
+                                    <th>Czas decyzji algorytmu</th>
                                     <th>Kontekst użytkownika</th>
                                     <th>Status</th>
                                 </tr>
