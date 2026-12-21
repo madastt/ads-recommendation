@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import axios from 'axios';
+import { formatAlgorithmName } from '../utils/algorithms';
 
 const publicApi = axios.create({ baseURL: '/api/v1' });
 
@@ -430,7 +431,7 @@ export default function Store() {
                                     fontWeight: 600,
                                 }}
                             >
-                                Algorytm: {debugInfo.algorithm}
+                                Algorytm: {formatAlgorithmName(debugInfo.algorithm)}
                             </span>
                             <span
                                 style={{

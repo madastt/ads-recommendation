@@ -1,41 +1,38 @@
 import { useEffect, useState } from 'react';
 import { apiClient } from '../api/client';
+import { formatAlgorithmName } from '../utils/algorithms';
 
 const ALGORITHMS = [
     {
         id: 'linucb',
-        name: 'LinUCB (Contextual Bandit)',
-        tag: 'Kontekstowy',
+        name: 'LinUCB',
         desc: 'Regresja grzbietowa uwzględniająca cechy użytkownika (wiek, urządzenie, zainteresowania) oraz bonus niepewności sterowany parametrem α.',
     },
     {
         id: 'ucb',
-        name: 'UCB1 (Upper Confidence Bound)',
-        tag: 'Przedziały ufności',
+        name: 'UCB1',
         desc: 'Optymizm w obliczu niepewności: równoważy historyczny CTR kreacji z członem eksploracyjnym skalowanym parametrem c.',
     },
     {
         id: 'thompson_sampling',
         name: 'Thompson Sampling',
-        tag: 'Bayesowski',
         desc: 'Utrzymuje dla każdej kreacji rozkład Beta(α, β) i losuje próbne prawdopodobieństwo kliknięcia z rozkładu a posteriori.',
     },
     {
         id: 'epsilon_greedy',
-        name: 'Epsilon-Greedy (ε-greedy)',
-        tag: 'Stochastyczny',
+        name: 'Epsilon-Greedy',
         desc: 'Z prawdopodobieństwem 1−ε wybiera kreację o najwyższym CTR, a z prawdopodobieństwem ε eksploruje losową kreację.',
     },
     {
         id: 'random',
-        name: 'Random (Bazowy / A/B)',
-        tag: 'Bazowy',
+        name: 'Random',
         desc: 'Równomierny losowy podział ruchu między dostępne kreacje — punkt odniesienia do oceny skuteczności algorytmów MAB.',
     },
 ];
 
 export default function MabConfigPage() {
     const [config, setConfig] = useState(null);
+    const [savedConfig, setSavedConfig] = useState(null);
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
     const [resetting, setResetting] = useState(false);
@@ -48,6 +45,7 @@ export default function MabConfigPage() {
         try {
             const res = await apiClient.get('/admin/mab/config');
             setConfig(res.data);
+            setSavedConfig(res.data);
         } catch (err) {
             setStatusMsg({ type: 'error', text: err.response?.data || 'Nie udało się pobrać konfiguracji MAB.' });
         } finally {
@@ -74,9 +72,10 @@ export default function MabConfigPage() {
                 use_warm_start: Boolean(config.use_warm_start),
             });
             setConfig(res.data);
+            setSavedConfig(res.data);
             setStatusMsg({
                 type: 'success',
-                text: `Zapisano konfigurację. Aktywny algorytm: ${res.data.algorithm}.`,
+                text: `Zapisano konfigurację. Aktywny algorytm: ${formatAlgorithmName(res.data.algorithm)}.`,
             });
         } catch (err) {
             setStatusMsg({
@@ -122,6 +121,33 @@ export default function MabConfigPage() {
         );
     }
 
+    const isLinUcb = config.algorithm === 'linucb';
+    const isEpsGreedy = config.algorithm === 'epsilon_greedy';
+    const isUcb = config.algorithm === 'ucb';
+    const hasNoTunableParams = !isLinUcb && !isEpsGreedy && !isUcb;
+
+    const activeSavedAlgorithm = savedConfig?.algorithm || config.algorithm;
+    const hasUnsavedChanges = Boolean(
+        savedConfig && (
+            config.algorithm !== savedConfig.algorithm ||
+            Number(config.alpha) !== Number(savedConfig.alpha) ||
+            Number(config.epsilon) !== Number(savedConfig.epsilon) ||
+            Number(config.ucb_c) !== Number(savedConfig.ucb_c) ||
+            Number(config.warm_start_weight) !== Number(savedConfig.warm_start_weight) ||
+            Boolean(config.use_warm_start) !== Boolean(savedConfig.use_warm_start)
+        )
+    );
+
+    const paramCardStyle = (active) => ({
+        padding: '14px',
+        borderRadius: '10px',
+        background: active ? '#f0f7ff' : '#f8fafc',
+        border: active ? '1px solid #bfdbfe' : '1px solid #e5eaf2',
+        opacity: active ? 1 : 0.45,
+        filter: active ? 'none' : 'grayscale(100%)',
+        transition: 'opacity 150ms ease, background-color 150ms ease, border-color 150ms ease',
+    });
+
     return (
         <div className="admin-page">
             <div className="admin-page-header">
@@ -129,8 +155,12 @@ export default function MabConfigPage() {
                     <h1>Konfigurator silnika decyzyjnego MAB</h1>
                     <p>Przełączaj aktywny algorytm optymalizacji, dostrajaj hiperparametry eksploracji i testuj problem zimnego startu bez ingerencji w kod.</p>
                 </div>
-                <span className="admin-badge is-blue" style={{ fontSize: '0.85rem', padding: '6px 12px' }}>
-                    Aktywny: {config.algorithm}
+                <span
+                    className={`admin-badge ${hasUnsavedChanges ? 'is-amber' : 'is-blue'}`}
+                    style={{ fontSize: '0.85rem', padding: '6px 12px' }}
+                >
+                    Aktywny: {formatAlgorithmName(activeSavedAlgorithm)}
+                    {hasUnsavedChanges ? ' · niezapisane zmiany' : ''}
                 </span>
             </div>
 
@@ -143,13 +173,7 @@ export default function MabConfigPage() {
             <form onSubmit={handleSave} style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
                 <div className="admin-card">
                     <h2>1. Wybór aktywnej strategii optymalizacji</h2>
-                    <div
-                        style={{
-                            display: 'grid',
-                            gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
-                            gap: '12px',
-                        }}
-                    >
+                    <div className="mab-algo-grid">
                         {ALGORITHMS.map((algo) => {
                             const selected = config.algorithm === algo.id;
                             return (
@@ -167,18 +191,15 @@ export default function MabConfigPage() {
                                         transition: 'border-color 140ms ease, background-color 140ms ease',
                                     }}
                                 >
-                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
-                                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                                            <input
-                                                type="radio"
-                                                name="algorithm"
-                                                value={algo.id}
-                                                checked={selected}
-                                                onChange={() => setConfig({ ...config, algorithm: algo.id })}
-                                            />
-                                            <strong style={{ fontSize: '0.94rem' }}>{algo.name}</strong>
-                                        </div>
-                                        <span className={`admin-badge ${selected ? 'is-blue' : ''}`}>{algo.tag}</span>
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                        <input
+                                            type="radio"
+                                            name="algorithm"
+                                            value={algo.id}
+                                            checked={selected}
+                                            onChange={() => setConfig({ ...config, algorithm: algo.id })}
+                                        />
+                                        <strong style={{ fontSize: '0.94rem' }}>{algo.name}</strong>
                                     </div>
                                     <p style={{ margin: 0, fontSize: '0.82rem', color: '#475569' }}>{algo.desc}</p>
                                 </label>
@@ -189,14 +210,13 @@ export default function MabConfigPage() {
 
                 <div className="admin-card">
                     <h2>2. Hiperparametry algorytmów</h2>
-                    <div
-                        style={{
-                            display: 'grid',
-                            gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
-                            gap: '18px',
-                        }}
-                    >
-                        <div style={{ padding: '14px', borderRadius: '10px', background: config.algorithm === 'linucb' ? '#f0f7ff' : '#f8fafc', border: config.algorithm === 'linucb' ? '1px solid #bfdbfe' : '1px solid #e5eaf2' }}>
+                    {hasNoTunableParams && (
+                        <p style={{ margin: '0 0 14px', fontSize: '0.86rem', color: '#667085' }}>
+                            Wybrana strategia ({formatAlgorithmName(config.algorithm)}) nie wymaga ręcznego strojenia hiperparametrów — poniższe kontrolki dotyczą pozostałych algorytmów.
+                        </p>
+                    )}
+                    <div className="mab-params-grid">
+                        <div style={paramCardStyle(isLinUcb)}>
                             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px' }}>
                                 <label htmlFor="param-alpha" style={{ fontWeight: 700 }}>LinUCB: współczynnik eksploracji (α)</label>
                                 <strong>{Number(config.alpha).toFixed(2)}</strong>
@@ -208,8 +228,9 @@ export default function MabConfigPage() {
                                 max="3"
                                 step="0.05"
                                 value={config.alpha}
+                                disabled={!isLinUcb}
                                 onChange={(e) => setConfig({ ...config, alpha: parseFloat(e.target.value) })}
-                                style={{ width: '100%' }}
+                                style={{ width: '100%', cursor: isLinUcb ? 'pointer' : 'not-allowed' }}
                             />
                             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.76rem', color: '#667085' }}>
                                 <span>0.0 (czysta eksploatacja)</span>
@@ -217,49 +238,7 @@ export default function MabConfigPage() {
                             </div>
                         </div>
 
-                        <div style={{ padding: '14px', borderRadius: '10px', background: config.algorithm === 'epsilon_greedy' ? '#f0f7ff' : '#f8fafc', border: config.algorithm === 'epsilon_greedy' ? '1px solid #bfdbfe' : '1px solid #e5eaf2' }}>
-                            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px' }}>
-                                <label htmlFor="param-epsilon" style={{ fontWeight: 700 }}>Epsilon-Greedy: współczynnik ε</label>
-                                <strong>{(Number(config.epsilon) * 100).toFixed(0)}% ({Number(config.epsilon).toFixed(2)})</strong>
-                            </div>
-                            <input
-                                id="param-epsilon"
-                                type="range"
-                                min="0"
-                                max="1"
-                                step="0.01"
-                                value={config.epsilon}
-                                onChange={(e) => setConfig({ ...config, epsilon: parseFloat(e.target.value) })}
-                                style={{ width: '100%' }}
-                            />
-                            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.76rem', color: '#667085' }}>
-                                <span>0% (zachłanny)</span>
-                                <span>100% (losowy)</span>
-                            </div>
-                        </div>
-
-                        <div style={{ padding: '14px', borderRadius: '10px', background: config.algorithm === 'ucb' ? '#f0f7ff' : '#f8fafc', border: config.algorithm === 'ucb' ? '1px solid #bfdbfe' : '1px solid #e5eaf2' }}>
-                            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px' }}>
-                                <label htmlFor="param-ucbc" style={{ fontWeight: 700 }}>UCB1: stała eksploracji (c)</label>
-                                <strong>{Number(config.ucb_c).toFixed(2)}</strong>
-                            </div>
-                            <input
-                                id="param-ucbc"
-                                type="range"
-                                min="0"
-                                max="3"
-                                step="0.05"
-                                value={config.ucb_c}
-                                onChange={(e) => setConfig({ ...config, ucb_c: parseFloat(e.target.value) })}
-                                style={{ width: '100%' }}
-                            />
-                            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.76rem', color: '#667085' }}>
-                                <span>0.0</span>
-                                <span>3.0</span>
-                            </div>
-                        </div>
-
-                        <div style={{ padding: '14px', borderRadius: '10px', background: '#f8fafc', border: '1px solid #e5eaf2' }}>
+                        <div style={paramCardStyle(isLinUcb)}>
                             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px' }}>
                                 <label htmlFor="param-warm" style={{ fontWeight: 700 }}>LinUCB: waga warm-startu</label>
                                 <strong>{Number(config.warm_start_weight).toFixed(2)}</strong>
@@ -271,17 +250,72 @@ export default function MabConfigPage() {
                                 max="1.5"
                                 step="0.05"
                                 value={config.warm_start_weight}
+                                disabled={!isLinUcb || !config.use_warm_start}
                                 onChange={(e) => setConfig({ ...config, warm_start_weight: parseFloat(e.target.value) })}
-                                style={{ width: '100%' }}
+                                style={{ width: '100%', cursor: isLinUcb && config.use_warm_start ? 'pointer' : 'not-allowed' }}
                             />
-                            <label style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '8px', fontSize: '0.84rem', cursor: 'pointer' }}>
+                            <label
+                                style={{
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    gap: '8px',
+                                    marginTop: '8px',
+                                    fontSize: '0.84rem',
+                                    cursor: isLinUcb ? 'pointer' : 'not-allowed',
+                                }}
+                            >
                                 <input
                                     type="checkbox"
                                     checked={Boolean(config.use_warm_start)}
+                                    disabled={!isLinUcb}
                                     onChange={(e) => setConfig({ ...config, use_warm_start: e.target.checked })}
                                 />
                                 <span>Włącz inicjalizację warm-start na podstawie cech kreacji</span>
                             </label>
+                        </div>
+
+                        <div style={paramCardStyle(isUcb)}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px' }}>
+                                <label htmlFor="param-ucbc" style={{ fontWeight: 700 }}>UCB1: stała eksploracji (c)</label>
+                                <strong>{Number(config.ucb_c).toFixed(2)}</strong>
+                            </div>
+                            <input
+                                id="param-ucbc"
+                                type="range"
+                                min="0"
+                                max="3"
+                                step="0.05"
+                                value={config.ucb_c}
+                                disabled={!isUcb}
+                                onChange={(e) => setConfig({ ...config, ucb_c: parseFloat(e.target.value) })}
+                                style={{ width: '100%', cursor: isUcb ? 'pointer' : 'not-allowed' }}
+                            />
+                            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.76rem', color: '#667085' }}>
+                                <span>0.0</span>
+                                <span>3.0</span>
+                            </div>
+                        </div>
+
+                        <div style={paramCardStyle(isEpsGreedy)}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px' }}>
+                                <label htmlFor="param-epsilon" style={{ fontWeight: 700 }}>Epsilon-Greedy: współczynnik ε</label>
+                                <strong>{(Number(config.epsilon) * 100).toFixed(0)}% ({Number(config.epsilon).toFixed(2)})</strong>
+                            </div>
+                            <input
+                                id="param-epsilon"
+                                type="range"
+                                min="0"
+                                max="1"
+                                step="0.01"
+                                value={config.epsilon}
+                                disabled={!isEpsGreedy}
+                                onChange={(e) => setConfig({ ...config, epsilon: parseFloat(e.target.value) })}
+                                style={{ width: '100%', cursor: isEpsGreedy ? 'pointer' : 'not-allowed' }}
+                            />
+                            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.76rem', color: '#667085' }}>
+                                <span>0% (zachłanny)</span>
+                                <span>100% (losowy)</span>
+                            </div>
                         </div>
                     </div>
 
@@ -297,9 +331,9 @@ export default function MabConfigPage() {
             </form>
 
             <div className="admin-card" style={{ borderColor: '#fecaca' }}>
-                <h2 style={{ color: '#991b1b' }}>3. Reset stanu wiedzy modelu (symulacja problemu zimnego startu)</h2>
+                <h2 style={{ color: '#991b1b' }}>3. Reset stanu wiedzy modelu</h2>
                 <p style={{ margin: '0 0 14px', color: '#475569', fontSize: '0.9rem' }}>
-                    Wyzerowanie wyuczonych macierzy wiedzy (LinUCB) oraz liczników prób i sukcesów (UCB, Thompson Sampling, ε-greedy).
+                    Wyzerowanie wyuczonych macierzy wiedzy (LinUCB) oraz liczników prób i sukcesów pozostałych strategii.
                     {config.model_reset_at && (
                         <> Ostatni reset: <strong>{new Date(config.model_reset_at).toLocaleString('pl-PL')}</strong>.</>
                     )}
@@ -312,7 +346,7 @@ export default function MabConfigPage() {
                             checked={keepWarmStart}
                             onChange={(e) => setKeepWarmStart(e.target.checked)}
                         />
-                        <span>Zachowaj wstępne wagi warm-start z cech kreacji (odznacz dla czystego <em>cold start</em>)</span>
+                        <span>Zachowaj wstępne wagi warm-start z cech kreacji (odznacz, aby uruchomić czysty zimny start)</span>
                     </label>
                     <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', color: '#991b1b' }}>
                         <input

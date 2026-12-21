@@ -453,8 +453,25 @@
     flex-shrink: 0;
 }
 
+.mab-algo-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.mab-params-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px;
+}
+
 @media (max-width: 960px) {
     .admin-shell {
+        grid-template-columns: 1fr;
+    }
+
+    .mab-algo-grid,
+    .mab-params-grid {
         grid-template-columns: 1fr;
     }
 

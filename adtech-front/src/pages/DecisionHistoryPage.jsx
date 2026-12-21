@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { apiClient } from '../api/client';
+import { formatAlgorithmName } from '../utils/algorithms';
 
 const parseContext = (raw) => {
     try {
@@ -130,11 +131,11 @@ export default function DecisionHistoryPage() {
                         <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, marginBottom: '4px', color: '#667085' }}>Algorytm</label>
                         <select className="admin-select" value={algorithmFilter} onChange={(e) => setAlgorithmFilter(e.target.value)}>
                             <option value="">Wszystkie algorytmy</option>
-                            <option value="linucb">linucb</option>
-                            <option value="ucb">ucb</option>
-                            <option value="thompson_sampling">thompson_sampling</option>
-                            <option value="epsilon_greedy">epsilon_greedy</option>
-                            <option value="random">random</option>
+                            <option value="linucb">LinUCB</option>
+                            <option value="ucb">UCB1</option>
+                            <option value="thompson_sampling">Thompson Sampling</option>
+                            <option value="epsilon_greedy">Epsilon-Greedy</option>
+                            <option value="random">Random</option>
                         </select>
                     </div>
 
@@ -191,7 +192,7 @@ export default function DecisionHistoryPage() {
                                                 <td>
                                                     <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center' }}>
                                                         <span style={{ fontWeight: 600, fontSize: '0.84rem', color: '#1e293b' }}>
-                                                            {rec.algorithm}
+                                                            {formatAlgorithmName(rec.algorithm)}
                                                         </span>
                                                         <span className={`admin-badge ${rec.decision_mode === 'exploitation' ? 'is-blue' : ''}`}>
                                                             {rec.decision_mode === 'exploitation' ? 'Eksploatacja' : 'Eksploracja'}

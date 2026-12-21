@@ -13,6 +13,7 @@ import {
     Cell,
 } from 'recharts';
 import { apiClient } from '../api/client';
+import { formatAlgorithmName } from '../utils/algorithms';
 
 const PIE_COLORS = ['#2563eb', '#f59e0b'];
 
@@ -212,7 +213,9 @@ export default function MabStatePage() {
                     <div className="admin-kpi-grid">
                         <div className="admin-kpi-card">
                             <div className="admin-kpi-label">Aktywny algorytm</div>
-                            <div className="admin-kpi-value" style={{ fontSize: '1.35rem' }}>{modelState.active_algorithm}</div>
+                            <div className="admin-kpi-value" style={{ fontSize: '1.35rem' }}>
+                                {formatAlgorithmName(modelState.active_algorithm)}
+                            </div>
                             <div className="admin-kpi-sub">
                                 α={modelState.config?.alpha ?? 0.5} | ε={modelState.config?.epsilon ?? 0.1} | c={modelState.config?.ucb_c ?? 1.0}
                             </div>

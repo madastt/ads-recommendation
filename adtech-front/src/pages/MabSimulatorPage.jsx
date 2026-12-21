@@ -11,6 +11,7 @@ import {
     CartesianGrid,
 } from 'recharts';
 import { apiClient } from '../api/client';
+import { formatAlgorithmName } from '../utils/algorithms';
 
 const ALGO_OPTIONS = [
     { id: 'random', label: 'Random (bazowy)', color: '#94a3b8' },
@@ -463,7 +464,7 @@ export default function MabSimulatorPage() {
                     {liveResult && (
                         <div className="admin-alert is-success" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
                             <div>
-                                <strong>Zasilenie kampanii zakończone ({liveResult.algorithm}):</strong> wygenerowano{' '}
+                                <strong>Zasilenie kampanii zakończone ({formatAlgorithmName(liveResult.algorithm)}):</strong> wygenerowano{' '}
                                 <strong>{liveResult.num_requests}</strong> żądań, <strong>{liveResult.total_clicks}</strong> kliknięć (CTR{' '}
                                 <strong>{(liveResult.overall_ctr * 100).toFixed(2)}%</strong>), skumulowany żal:{' '}
                                 <strong>{liveResult.cumulative_regret}</strong>.
