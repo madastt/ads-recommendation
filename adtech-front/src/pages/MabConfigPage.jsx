@@ -153,7 +153,7 @@ export default function MabConfigPage() {
             <div className="admin-page-header">
                 <div>
                     <h1>Konfigurator silnika decyzyjnego MAB</h1>
-                    <p>Przełączaj aktywny algorytm optymalizacji, dostrajaj hiperparametry eksploracji i testuj problem zimnego startu bez ingerencji w kod.</p>
+                    <p>Przełączaj aktywny algorytm optymalizacji, dostrajaj hiperparametry eksploracji i testuj problem zimnego startu.</p>
                 </div>
                 <span
                     className={`admin-badge ${hasUnsavedChanges ? 'is-amber' : 'is-blue'}`}
@@ -354,7 +354,7 @@ export default function MabConfigPage() {
                             checked={clearEvents}
                             onChange={(e) => setClearEvents(e.target.checked)}
                         />
-                        <span>Wyczyść również historyczne rekordy z tabel <code>events</code> oraz <code>ad_decisions</code> w PostgreSQL</span>
+                        <span>Wyczyść również historyczne rekordy zdarzeń i decyzji w bazie danych</span>
                     </label>
                 </div>
 
