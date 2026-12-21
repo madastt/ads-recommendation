@@ -231,23 +231,25 @@
     background: #eff6ff !important;
 }
 
-.dashboard .campaign-item-header {
-    display: flex !important;
-    align-items: flex-start !important;
-    justify-content: space-between !important;
-    gap: 10px !important;
-}
-
 .dashboard .campaign-name {
-    min-width: 0;
-    padding-right: 4px;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
     overflow: hidden;
     color: #1e293b;
     font-size: 0.94rem;
     font-weight: 700;
     line-height: 1.35;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    white-space: normal;
+    word-break: break-word;
+}
+
+.dashboard .campaign-item-footer {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 8px !important;
+    margin-top: 10px;
 }
 
 .dashboard .campaign-actions {
@@ -260,7 +262,7 @@
 
 .dashboard .campaign-status {
     display: inline-block;
-    margin-top: 7px;
+    margin-top: 0;
     font-size: 0.72rem;
     font-weight: 800;
     letter-spacing: 0.045em;

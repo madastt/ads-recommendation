@@ -531,32 +531,30 @@ export default function Dashboard() {
                         className={`campaign-item ${isSelected ? 'is-selected' : ''} ${isArchived ? 'is-archived-item' : ''}`}
                         onClick={() => setSelectedCampaign(campaign)}
                     >
-                        <div className="campaign-item-header">
-                            <strong className="campaign-name" title={campaign.name}>{campaign.name}</strong>
-                            <div className="campaign-actions">
-                                {!isArchived && (
-                                    <>
-                                        <button
-                                            type="button" className="btn-secondary btn-small"
-                                            onClick={(event) => {
-                                                event.stopPropagation();
-                                                setEditingCampaign({
-                                                    ...campaign,
-                                                    start_date: formatForInput(campaign.start_date),
-                                                    end_date: formatForInput(campaign.end_date),
-                                                });
-                                            }}
-                                        >Edytuj</button>
-                                        <button
-                                            type="button" className="btn-secondary btn-small"
-                                            onClick={(event) => handleArchiveCampaign(campaign.id, event)}
-                                        >Archiwizuj</button>
-                                    </>
-                                )}
+                        <strong className="campaign-name" title={campaign.name}>{campaign.name}</strong>
+                        <div className="campaign-item-footer">
+                            <div className={`campaign-status ${isCurrentlyActive ? 'is-active' : 'is-archived'}`}>
+                                {displayStatus.toUpperCase()}
                             </div>
-                        </div>
-                        <div className={`campaign-status ${isCurrentlyActive ? 'is-active' : 'is-archived'}`}>
-                            {displayStatus.toUpperCase()}
+                            {!isArchived && (
+                                <div className="campaign-actions">
+                                    <button
+                                        type="button" className="btn-secondary btn-small"
+                                        onClick={(event) => {
+                                            event.stopPropagation();
+                                            setEditingCampaign({
+                                                ...campaign,
+                                                start_date: formatForInput(campaign.start_date),
+                                                end_date: formatForInput(campaign.end_date),
+                                            });
+                                        }}
+                                    >Edytuj</button>
+                                    <button
+                                        type="button" className="btn-secondary btn-small"
+                                        onClick={(event) => handleArchiveCampaign(campaign.id, event)}
+                                    >Archiwizuj</button>
+                                </div>
+                            )}
                         </div>
                     </div>
                 )}
