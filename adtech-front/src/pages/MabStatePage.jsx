@@ -8,6 +8,7 @@ import {
     Legend,
     ResponsiveContainer,
     CartesianGrid,
+    ReferenceLine,
     PieChart,
     Pie,
     Cell,
@@ -89,21 +90,29 @@ export default function MabStatePage() {
         );
     };
 
-    const featureLabelMap = Object.fromEntries(
-        [...features.age_groups, ...features.devices, ...features.interests].map((f) => [
-            f.feature_key,
-            f.label,
-        ])
-    );
-
-    const formatFeatureName = (rawName) => {
-        if (rawName === 'bias') return 'Bias';
-        const [prefix, key] = rawName.split(':');
-        const label = featureLabelMap[key] || key;
-        if (prefix === 'age') return `Wiek: ${label}`;
-        if (prefix === 'device') return `Urządzenie: ${label}`;
-        if (prefix === 'interest') return `Zainteresowanie: ${label}`;
-        return rawName;
+    const formatActiveParams = (algo, cfg) => {
+        if (!cfg) return '';
+        switch (algo) {
+            case 'linucb': {
+                const alpha = Number(cfg.alpha ?? 0.5).toFixed(2);
+                const warm = cfg.use_warm_start
+                    ? `warm-start = ${Number(cfg.warm_start_weight ?? 0.2).toFixed(2)}`
+                    : 'warm-start: wył.';
+                return `α = ${alpha} | ${warm}`;
+            }
+            case 'ucb':
+                return `c = ${Number(cfg.ucb_c ?? 1.0).toFixed(2)}`;
+            case 'epsilon_greedy': {
+                const eps = Number(cfg.epsilon ?? 0.1);
+                return `ε = ${eps.toFixed(2)} (${Math.round(eps * 100)}%)`;
+            }
+            case 'thompson_sampling':
+                return 'Rozkład Beta(α, β)';
+            case 'random':
+                return 'Wybór losowy';
+            default:
+                return '';
+        }
     };
 
     const chartData = (modelState?.ad_states || []).map((ad, idx) => ({
@@ -128,7 +137,7 @@ export default function MabStatePage() {
             <div className="admin-page-header">
                 <div>
                     <h1>Stan wewnętrzny modelu MAB</h1>
-                    <p>Podgląd estymowanej nagrody (CTR), przedziałów ufności (bonusu niepewności) oraz proporcji eksploracji do eksploatacji dla wybranego kontekstu.</p>
+                    <p>Podgląd estymowanego CTR, bonusu niepewności oraz proporcji eksploracji do eksploatacji dla wybranego kontekstu.</p>
                 </div>
                 <button type="button" className="admin-btn admin-btn-secondary" onClick={fetchModelState}>
                     Odśwież stan
@@ -136,6 +145,81 @@ export default function MabStatePage() {
             </div>
 
             {error && <div className="admin-alert is-error">{error}</div>}
+
+            {modelState && (
+                <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.35fr) minmax(300px, 1fr)', gap: '16px', alignItems: 'stretch' }}>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '14px' }}>
+                        <div className="admin-kpi-card" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
+                            <div className="admin-kpi-label">Aktywny algorytm</div>
+                            <div className="admin-kpi-value" style={{ fontSize: '1.35rem' }}>
+                                {formatAlgorithmName(modelState.active_algorithm)}
+                            </div>
+                            <div className="admin-kpi-sub">
+                                {formatActiveParams(modelState.active_algorithm, modelState.config)}
+                            </div>
+                        </div>
+
+                        <div className="admin-kpi-card" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
+                            <div className="admin-kpi-label">Decyzje od ostatniego resetu</div>
+                            <div className="admin-kpi-value">{totalDecisions}</div>
+                        </div>
+
+                        <div className="admin-kpi-card" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
+                            <div className="admin-kpi-label">Eksploatacja</div>
+                            <div className="admin-kpi-value">
+                                {totalDecisions > 0 ? `${(((modelState.exploitation_count || 0) / totalDecisions) * 100).toFixed(1)}%` : '0%'}
+                            </div>
+                            <div className="admin-kpi-sub">{modelState.exploitation_count || 0} decyzji zachłannych</div>
+                        </div>
+
+                        <div className="admin-kpi-card" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
+                            <div className="admin-kpi-label">Eksploracja</div>
+                            <div className="admin-kpi-value">
+                                {totalDecisions > 0 ? `${((modelState.exploration_ratio || 0) * 100).toFixed(1)}%` : '0%'}
+                            </div>
+                            <div className="admin-kpi-sub">{modelState.exploration_count || 0} decyzji badawczych</div>
+                        </div>
+                    </div>
+
+                    <div className="admin-card" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+                        <div>
+                            <h2 style={{ marginBottom: '4px' }}>Proporcja eksploracja / eksploatacja</h2>
+                            <p style={{ margin: 0, fontSize: '0.82rem', color: '#64748b' }}>
+                                Wszystkie decyzje silnika od ostatniego resetu
+                            </p>
+                        </div>
+                        {totalDecisions === 0 ? (
+                            <p style={{ color: '#667085', margin: '18px 0' }}>
+                                Brak zarejestrowanych decyzji od startu lub resetu. Otwórz Sklep demo lub uruchom Symulator, aby zebrać decyzje.
+                            </p>
+                        ) : (
+                            <div style={{ height: '215px', width: '100%', marginTop: '6px' }}>
+                                <ResponsiveContainer width="100%" height="100%">
+                                    <PieChart>
+                                        <Pie
+                                            data={pieData}
+                                            dataKey="value"
+                                            nameKey="name"
+                                            cx="50%"
+                                            cy="46%"
+                                            innerRadius={44}
+                                            outerRadius={72}
+                                            paddingAngle={3}
+                                            label
+                                        >
+                                            {pieData.map((entry, index) => (
+                                                <Cell key={entry.name} fill={PIE_COLORS[index % PIE_COLORS.length]} />
+                                            ))}
+                                        </Pie>
+                                        <Tooltip />
+                                        <Legend />
+                                    </PieChart>
+                                </ResponsiveContainer>
+                            </div>
+                        )}
+                    </div>
+                </div>
+            )}
 
             <div className="admin-card">
                 <h2>Kontekst inspekcji</h2>
@@ -151,7 +235,7 @@ export default function MabStatePage() {
                             {campaigns.length === 0 && <option value="">Brak kampanii</option>}
                             {campaigns.map((c) => (
                                 <option key={c.id} value={c.id}>
-                                    {c.name} ({c.status})
+                                    {c.name}{c.status !== 'active' ? ' — archiwalna' : ''}
                                 </option>
                             ))}
                         </select>
@@ -210,94 +294,26 @@ export default function MabStatePage() {
                 <div className="admin-card">Ładowanie stanu modelu...</div>
             ) : modelState && (
                 <>
-                    <div className="admin-kpi-grid">
-                        <div className="admin-kpi-card">
-                            <div className="admin-kpi-label">Aktywny algorytm</div>
-                            <div className="admin-kpi-value" style={{ fontSize: '1.35rem' }}>
-                                {formatAlgorithmName(modelState.active_algorithm)}
+                    <div className="admin-card">
+                        <h2>Punktacja kreacji w wybranym kontekście</h2>
+                        {chartData.length === 0 ? (
+                            <p style={{ color: '#667085' }}>Wybrana kampania nie posiada kreacji reklamowych.</p>
+                        ) : (
+                            <div style={{ height: '300px', width: '100%' }}>
+                                <ResponsiveContainer width="100%" height="100%">
+                                    <BarChart data={chartData} stackOffset="sign" margin={{ top: 10, right: 20, left: 0, bottom: 10 }}>
+                                        <CartesianGrid strokeDasharray="3 3" stroke="#e5eaf2" />
+                                        <XAxis dataKey="name" tick={{ fontSize: 12 }} />
+                                        <YAxis unit="%" />
+                                        <ReferenceLine y={0} stroke="#64748b" />
+                                        <Tooltip formatter={(val) => `${val}%`} />
+                                        <Legend />
+                                        <Bar dataKey="expected" stackId="score" fill="#2563eb" name="Estymowany CTR" radius={[0, 0, 0, 0]} />
+                                        <Bar dataKey="uncertainty" stackId="score" fill="#93c5fd" name="Bonus niepewności" radius={[4, 4, 0, 0]} />
+                                    </BarChart>
+                                </ResponsiveContainer>
                             </div>
-                            <div className="admin-kpi-sub">
-                                α={modelState.config?.alpha ?? 0.5} | ε={modelState.config?.epsilon ?? 0.1} | c={modelState.config?.ucb_c ?? 1.0}
-                            </div>
-                        </div>
-
-                        <div className="admin-kpi-card">
-                            <div className="admin-kpi-label">Decyzje od ostatniego resetu</div>
-                            <div className="admin-kpi-value">{totalDecisions}</div>
-                            <div className="admin-kpi-sub">Łączna liczba wywołań GetNextAd</div>
-                        </div>
-
-                        <div className="admin-kpi-card">
-                            <div className="admin-kpi-label">Eksploatacja</div>
-                            <div className="admin-kpi-value">
-                                {totalDecisions > 0 ? `${(((modelState.exploitation_count || 0) / totalDecisions) * 100).toFixed(1)}%` : '0%'}
-                            </div>
-                            <div className="admin-kpi-sub">{modelState.exploitation_count || 0} decyzji zachłannych</div>
-                        </div>
-
-                        <div className="admin-kpi-card">
-                            <div className="admin-kpi-label">Eksploracja</div>
-                            <div className="admin-kpi-value">
-                                {totalDecisions > 0 ? `${((modelState.exploration_ratio || 0) * 100).toFixed(1)}%` : '0%'}
-                            </div>
-                            <div className="admin-kpi-sub">{modelState.exploration_count || 0} decyzji badawczych</div>
-                        </div>
-                    </div>
-
-                    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 2fr) minmax(280px, 1fr)', gap: '20px' }}>
-                        <div className="admin-card">
-                            <h2>Estymowany CTR + bonus niepewności (przedział ufności)</h2>
-                            {chartData.length === 0 ? (
-                                <p style={{ color: '#667085' }}>Wybrana kampania nie posiada kreacji reklamowych.</p>
-                            ) : (
-                                <div style={{ height: '300px', width: '100%' }}>
-                                    <ResponsiveContainer width="100%" height="100%">
-                                        <BarChart data={chartData} margin={{ top: 10, right: 20, left: 0, bottom: 10 }}>
-                                            <CartesianGrid strokeDasharray="3 3" stroke="#e5eaf2" />
-                                            <XAxis dataKey="name" tick={{ fontSize: 12 }} />
-                                            <YAxis unit="%" />
-                                            <Tooltip formatter={(val) => `${val}%`} />
-                                            <Legend />
-                                            <Bar dataKey="expected" stackId="score" fill="#2563eb" name="Estymowany CTR (eksploatacja)" radius={[0, 0, 4, 4]} />
-                                            <Bar dataKey="uncertainty" stackId="score" fill="#93c5fd" name="Bonus niepewności (eksploracja)" radius={[4, 4, 0, 0]} />
-                                        </BarChart>
-                                    </ResponsiveContainer>
-                                </div>
-                            )}
-                        </div>
-
-                        <div className="admin-card">
-                            <h2>Proporcja eksploracja / eksploatacja</h2>
-                            {totalDecisions === 0 ? (
-                                <p style={{ color: '#667085', marginTop: '24px' }}>
-                                    Brak zarejestrowanych decyzji od startu lub resetu. Otwórz Sklep demo lub uruchom Symulator (tryb Live), aby zebrać decyzje.
-                                </p>
-                            ) : (
-                                <div style={{ height: '300px', width: '100%' }}>
-                                    <ResponsiveContainer width="100%" height="100%">
-                                        <PieChart>
-                                            <Pie
-                                                data={pieData}
-                                                dataKey="value"
-                                                nameKey="name"
-                                                cx="50%"
-                                                cy="48%"
-                                                innerRadius={55}
-                                                outerRadius={90}
-                                                paddingAngle={3}
-                                                label
-                                            >
-                                                {pieData.map((entry, index) => (
-                                                    <Cell key={entry.name} fill={PIE_COLORS[index % PIE_COLORS.length]} />
-                                                ))}
-                                            </Pie>
-                                            <Tooltip />
-                                            <Legend />
-                                        </PieChart>
-                                    </ResponsiveContainer>
-                                </div>
-                            )}
-                        </div>
+                        )}
                     </div>
 
                     <div className="admin-card">
@@ -308,7 +324,7 @@ export default function MabStatePage() {
                                     <tr>
                                         <th>Kreacja</th>
                                         <th>Estymowany CTR</th>
-                                        <th>Niepewność (±)</th>
+                                        <th>Bonus niepewności</th>
                                         <th>Wynik końcowy</th>
                                         <th>Kliknięcia / Wyświetlenia</th>
                                         <th>CTR empiryczny</th>
@@ -358,20 +374,6 @@ export default function MabStatePage() {
                                     )}
                                 </tbody>
                             </table>
-                        </div>
-                    </div>
-
-                    <div className="admin-card">
-                        <h3>Zakodowany wektor cech kontekstowych xₜ (wymiar d = {(modelState.context_vector || []).length})</h3>
-                        <div className="admin-pill-group">
-                            {(modelState.context_vector || []).map((entry) => (
-                                <span
-                                    key={entry.name}
-                                    className={`admin-badge ${entry.value > 0 ? 'is-blue' : ''}`}
-                                >
-                                    {formatFeatureName(entry.name)} = {entry.value}
-                                </span>
-                            ))}
                         </div>
                     </div>
                 </>

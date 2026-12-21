@@ -14,11 +14,11 @@ import { apiClient } from '../api/client';
 import { formatAlgorithmName } from '../utils/algorithms';
 
 const ALGO_OPTIONS = [
-    { id: 'random', label: 'Random (bazowy)', color: '#94a3b8' },
+    { id: 'random', label: 'Random', color: '#94a3b8' },
     { id: 'epsilon_greedy', label: 'Epsilon-Greedy', color: '#f59e0b' },
     { id: 'ucb', label: 'UCB1', color: '#8b5cf6' },
     { id: 'thompson_sampling', label: 'Thompson Sampling', color: '#10b981' },
-    { id: 'linucb', label: 'LinUCB (kontekstowy)', color: '#2563eb' },
+    { id: 'linucb', label: 'LinUCB', color: '#2563eb' },
 ];
 
 const DEFAULT_PROFILES = [
@@ -58,9 +58,10 @@ const computeDefaultCtrMatrix = (profiles, ads) => {
         ads.forEach((ad, aIdx) => {
             const adFeat = parseJsonSafe(ad.context_features);
             let matches = 0;
-            const ages = Array.isArray(adFeat.target_age) ? adFeat.target_age : [adFeat.target_age];
-            const devs = Array.isArray(adFeat.device) ? adFeat.device : [adFeat.device];
-            const ints = Array.isArray(adFeat.interests) ? adFeat.interests : [];
+            const ages = (Array.isArray(adFeat.target_age) ? adFeat.target_age : [adFeat.target_age]).filter(Boolean);
+            const devs = (Array.isArray(adFeat.device) ? adFeat.device : [adFeat.device]).filter(Boolean);
+            const ints = (Array.isArray(adFeat.interests) ? adFeat.interests : []).filter(Boolean);
+            const hasAnyFeature = ages.length > 0 || devs.length > 0 || ints.length > 0;
 
             if (ages.includes(pCtx.age_group)) matches += 1;
             if (devs.includes(pCtx.device)) matches += 1;
@@ -70,9 +71,11 @@ const computeDefaultCtrMatrix = (profiles, ads) => {
                 matrix[profile.profile_id][ad.id] = 40;
             } else if (matches === 1) {
                 matrix[profile.profile_id][ad.id] = 18;
-            } else {
-                // Fallback dla zróżnicowania gdy kreacje nie mają cech pasujących do żadnego profilu
+            } else if (!hasAnyFeature) {
+                // Fallback dla zróżnicowania wyłącznie gdy kreacja nie ma żadnych zdefiniowanych cech
                 matrix[profile.profile_id][ad.id] = aIdx % profiles.length === pIdx ? 35 : 6;
+            } else {
+                matrix[profile.profile_id][ad.id] = 6;
             }
         });
     });
@@ -278,7 +281,7 @@ export default function MabSimulatorPage() {
                             {campaigns.length === 0 && <option value="">Brak kampanii</option>}
                             {campaigns.map((c) => (
                                 <option key={c.id} value={c.id}>
-                                    {c.name} ({c.status})
+                                    {c.name}{c.status !== 'active' ? ' — archiwalna' : ''}
                                 </option>
                             ))}
                         </select>
@@ -286,7 +289,7 @@ export default function MabSimulatorPage() {
 
                     <div>
                         <label style={{ display: 'block', fontWeight: 700, marginBottom: '6px', fontSize: '0.84rem' }}>
-                            Liczba żądań (symulacja porównawcza)
+                            Liczba żądań
                         </label>
                         <input
                             type="number"
@@ -302,7 +305,7 @@ export default function MabSimulatorPage() {
 
                     <div>
                         <label style={{ display: 'block', fontWeight: 700, marginBottom: '6px', fontSize: '0.84rem' }}>
-                            Ziarno losowania (seed, 0 = losowe)
+                            Ziarno losowania (0 = losowe)
                         </label>
                         <input
                             type="number"
@@ -317,7 +320,7 @@ export default function MabSimulatorPage() {
 
                 <div style={{ marginTop: '14px' }}>
                     <span style={{ display: 'block', fontWeight: 700, marginBottom: '8px', fontSize: '0.84rem' }}>
-                        Porównywane algorytmy (wykres skumulowanego żalu)
+                        Porównywane algorytmy
                     </span>
                     <div className="admin-pill-group">
                         {ALGO_OPTIONS.map((algo) => {
@@ -432,12 +435,12 @@ export default function MabSimulatorPage() {
                                 onClick={handleRunBatchSimulation}
                                 disabled={runningSim || runningLive}
                             >
-                                {runningSim ? 'Obliczanie symulacji...' : 'Uruchom symulację porównawczą (wykres żalu)'}
+                                {runningSim ? 'Obliczanie symulacji...' : 'Uruchom symulację porównawczą'}
                             </button>
 
                             <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
                                 <label style={{ fontSize: '0.84rem', color: '#475569' }}>
-                                    Żądań Live:
+                                    Liczba żądań:
                                     <input
                                         type="number"
                                         className="admin-input"
@@ -455,7 +458,7 @@ export default function MabSimulatorPage() {
                                     onClick={handleRunLiveSimulation}
                                     disabled={runningLive || runningSim}
                                 >
-                                    {runningLive ? 'Zasilanie kampanii...' : 'Zasil kampanię ruchem syntetycznym (Live)'}
+                                    {runningLive ? 'Zasilanie kampanii...' : 'Zasil kampanię ruchem syntetycznym'}
                                 </button>
                             </div>
                         </div>
@@ -486,8 +489,8 @@ export default function MabSimulatorPage() {
                                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px', marginBottom: '12px' }}>
                                     <h2 style={{ margin: 0 }}>
                                         {chartMetric === 'regret'
-                                            ? `Wykres skumulowanego żalu R(t) dla ${simResult.num_requests} żądań (im niżej, tym lepiej)`
-                                            : `Wykres skumulowanego CTR (%) dla ${simResult.num_requests} żądań (im wyżej, tym lepiej)`}
+                                            ? `Wykres skumulowanego żalu R(T) dla ${simResult.num_requests} żądań`
+                                            : `Wykres skumulowanego CTR (%) dla ${simResult.num_requests} żądań`}
                                     </h2>
                                     <div style={{ display: 'flex', gap: '8px' }}>
                                         <button
@@ -495,7 +498,7 @@ export default function MabSimulatorPage() {
                                             className={`admin-btn admin-btn-sm ${chartMetric === 'regret' ? '' : 'admin-btn-secondary'}`}
                                             onClick={() => setChartMetric('regret')}
                                         >
-                                            Skumulowany żal R(t)
+                                            Skumulowany żal R(T)
                                         </button>
                                         <button
                                             type="button"
