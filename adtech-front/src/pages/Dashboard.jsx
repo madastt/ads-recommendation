@@ -92,6 +92,7 @@ const parseAdFeatures = (rawFeatures) => {
 };
 
 export default function Dashboard() {
+    const [nowTs] = useState(() => Date.now());
     const [campaigns, setCampaigns] = useState([]);
     const [selectedCampaign, setSelectedCampaign] = useState(null);
     const [ads, setAds] = useState([]);
@@ -570,12 +571,11 @@ export default function Dashboard() {
             return 'Wstrzymana';
         }
 
-        const now = Date.now();
         const start = new Date(campaign.start_date).getTime();
         const end = new Date(campaign.end_date).getTime();
 
-        if (now < start) return 'Zaplanowana';
-        if (now >= end) return 'Zakończona';
+        if (nowTs < start) return 'Zaplanowana';
+        if (nowTs >= end) return 'Zakończona';
 
         return 'Aktywna';
     };

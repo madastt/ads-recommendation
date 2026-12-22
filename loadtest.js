@@ -2,14 +2,32 @@ import http from 'k6/http';
 import { check, sleep } from 'k6';
 
 export const options = {
-    vus: 50,          // 50 uzytkownikow
+    vus: 50,
     duration: '30s',
 };
 
-export default function () {
-    const campaignId = '12d32def-0af2-404b-b565-c8d34efacc4a';
+const BASE_URL = __ENV.API_URL || 'http://api:8080';
 
-    const res = http.get(`http://api:8080/api/v1/public/campaigns/${campaignId}/ads`);
+const CONTEXTS = [
+    'age_group=18-25&device=mobile&interests=electronics&interests=gaming',
+    'age_group=26-35&device=desktop&interests=sport&interests=fashion',
+    'age_group=50+&device=tablet&interests=books',
+];
+
+export function setup() {
+    const res = http.get(`${BASE_URL}/api/v1/public/campaigns/active`);
+    check(res, {
+        'active campaign found': (r) => r.status === 200,
+    });
+    const campaign = res.json();
+    return { campaignId: campaign.id };
+}
+
+export default function (data) {
+    const query = CONTEXTS[(__VU + __ITER) % CONTEXTS.length];
+    const res = http.get(
+        `${BASE_URL}/api/v1/public/campaigns/${data.campaignId}/ads?${query}`
+    );
 
     check(res, {
         'status is 200': (r) => r.status === 200,

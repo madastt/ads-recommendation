@@ -1,3 +1,10 @@
 uploads/
 __pycache__/
 *.pyc
+*.exe
+.idea/
+thesis-screenshots/
+thesis-wireframes/
+erd.png
+use_case_diagram.png
+wireframe.png

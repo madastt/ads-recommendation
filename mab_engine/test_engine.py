@@ -1,8 +1,6 @@
 import json
 import unittest
 
-import grpc
-
 from engine import EngineConfigData, MabManager, SUPPORTED_ALGORITHMS
 from simulator import SimProfileInput, run_batch_simulation
 
