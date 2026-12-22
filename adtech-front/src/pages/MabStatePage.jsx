@@ -160,7 +160,7 @@ export default function MabStatePage() {
                         </div>
 
                         <div className="admin-kpi-card" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
-                            <div className="admin-kpi-label">Decyzje od ostatniego resetu</div>
+                            <div className="admin-kpi-label">Decyzje</div>
                             <div className="admin-kpi-value">{totalDecisions}</div>
                         </div>
 

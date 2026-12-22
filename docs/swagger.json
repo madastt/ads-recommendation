@@ -10,6 +10,566 @@
     "host": "localhost:8080",
     "basePath": "/api/v1",
     "paths": {
+        "/admin/context-features": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Zwraca pełny słownik cech (aktywnych i wyłączonych) do zarządzania w panelu administratora.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "features"
+                ],
+                "summary": "Lista wszystkich cech kontekstowych",
+                "responses": {
+                    "200": {
+                        "description": "Lista cech kontekstowych",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/models.ContextFeature"
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Brak autoryzacji JWT",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Tworzy nową cechę w słowniku i uruchamia rehydrację wymiaru wektora cech w silniku MAB.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "features"
+                ],
+                "summary": "Dodaj nową cechę kontekstową",
+                "parameters": [
+                    {
+                        "description": "Dane nowej cechy kontekstowej",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/handlers.CreateFeatureRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Utworzona cecha",
+                        "schema": {
+                            "$ref": "#/definitions/models.ContextFeature"
+                        }
+                    },
+                    "400": {
+                        "description": "Niepoprawne dane wejściowe",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "401": {
+                        "description": "Brak autoryzacji JWT",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        },
+        "/admin/context-features/{id}": {
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Aktualizuje etykietę, status aktywności lub kolejność cechy i synchronizuje schemat z silnikiem MAB.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "features"
+                ],
+                "summary": "Edytuj cechę kontekstową",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "UUID cechy",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Pola do aktualizacji",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/handlers.UpdateFeatureRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Zaktualizowana cecha",
+                        "schema": {
+                            "$ref": "#/definitions/models.ContextFeature"
+                        }
+                    },
+                    "400": {
+                        "description": "Niepoprawne dane",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "401": {
+                        "description": "Brak autoryzacji JWT",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Usuwa cechę ze słownika i ponownie synchronizuje wektor cech w silniku MAB.",
+                "tags": [
+                    "features"
+                ],
+                "summary": "Usuń cechę kontekstową",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "UUID cechy",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "Cecha usunięta"
+                    },
+                    "401": {
+                        "description": "Brak autoryzacji JWT",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "404": {
+                        "description": "Nie znaleziono cechy",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        },
+        "/admin/decisions": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Zwraca filtrowalną listę ostatnich decyzji silnika MAB wraz z czasem obliczeń, trybem decyzji, kontekstem i statusem kliknięcia.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "analytics"
+                ],
+                "summary": "Historia decyzji serwowania reklam",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Filtr statusu (all, clicked, impression_only)",
+                        "name": "status",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Filtr po UUID kampanii",
+                        "name": "campaign_id",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Filtr po nazwie algorytmu",
+                        "name": "algorithm",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Limit zwracanych wierszy (domyślnie 50, maks. 200)",
+                        "name": "limit",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Podsumowanie i lista decyzji serwowania",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "401": {
+                        "description": "Brak autoryzacji JWT",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        },
+        "/admin/mab/config": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Zwraca aktywną strategię optymalizacji, hiperparametry algorytmów oraz znacznik ostatniego resetu.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "mab"
+                ],
+                "summary": "Pobierz konfigurację silnika MAB",
+                "responses": {
+                    "200": {
+                        "description": "Aktualna konfiguracja silnika MAB",
+                        "schema": {
+                            "$ref": "#/definitions/models.MabConfig"
+                        }
+                    },
+                    "401": {
+                        "description": "Brak autoryzacji JWT",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            },
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Zapisuje nową konfigurację w bazie danych i aktualizuje działający silnik decyzyjny przez gRPC bez restartu.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "mab"
+                ],
+                "summary": "Zaktualizuj strategię i hiperparametry MAB",
+                "parameters": [
+                    {
+                        "description": "Nowe parametry konfiguracji silnika",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/handlers.UpdateConfigRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Zapisana konfiguracja",
+                        "schema": {
+                            "$ref": "#/definitions/models.MabConfig"
+                        }
+                    },
+                    "400": {
+                        "description": "Niepoprawne wartości parametrów",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "401": {
+                        "description": "Brak autoryzacji JWT",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        },
+        "/admin/mab/reset": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Zeruje wyuczone macierze i liczniki z możliwością zachowania wag warm-start oraz opcjonalnego czyszczenia historii zdarzeń i decyzji.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "mab"
+                ],
+                "summary": "Resetuj stan wiedzy modelu MAB",
+                "parameters": [
+                    {
+                        "description": "Opcje resetu stanu modelu",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/handlers.ResetModelRequestBody"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Potwierdzenie resetu modelu",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "401": {
+                        "description": "Brak autoryzacji JWT",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        },
+        "/admin/mab/simulate": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Porównuje wybrane strategie na wspólnym strumieniu syntetycznych żądań bez modyfikacji bazy danych i zwraca krzywe skumulowanego żalu R(T) oraz CTR.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "mab"
+                ],
+                "summary": "Uruchom izolowaną symulację porównawczą MAB",
+                "parameters": [
+                    {
+                        "description": "Parametry symulacji i macierz CTR",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/handlers.SimulationRequestBody"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Wyniki porównania algorytmów",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "400": {
+                        "description": "Błędne parametry symulacji",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "401": {
+                        "description": "Brak autoryzacji JWT",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        },
+        "/admin/mab/simulate/live": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Generuje syntetyczne żądania i interakcje dla aktywnego silnika MAB oraz utrwala je w tabelach ad_decisions i events.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "mab"
+                ],
+                "summary": "Zasil kampanię ruchem syntetycznym (Live)",
+                "parameters": [
+                    {
+                        "description": "Parametry zasilenia kampanii ruchem",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/handlers.LiveSimulationRequestBody"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Podsumowanie wygenerowanego ruchu",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "400": {
+                        "description": "Błędne parametry żądania",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "401": {
+                        "description": "Brak autoryzacji JWT",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        },
+        "/admin/mab/state": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Zwraca estymowany CTR, bonus niepewności, wynik końcowy oraz udział eksploracji/eksploatacji dla wybranego kontekstu.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "mab"
+                ],
+                "summary": "Inspekcja stanu wewnętrznego modelu MAB",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "UUID kampanii (domyślnie aktywna)",
+                        "name": "campaign_id",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Grupa wiekowa kontekstu inspekcji",
+                        "name": "age_group",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Urządzenie kontekstu inspekcji",
+                        "name": "device",
+                        "in": "query"
+                    },
+                    {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "csv",
+                        "description": "Lista zainteresowań kontekstu inspekcji",
+                        "name": "interests",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Parametry decyzyjne kreacji i statystyki silnika",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "401": {
+                        "description": "Brak autoryzacji JWT",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        },
+        "/admin/stats/api": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Zwraca łączną liczbę żądań HTTP, średni czas przetwarzania (ms) oraz 5 najczęściej wywoływanych punktów końcowych.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "analytics"
+                ],
+                "summary": "Statystyki obserwowalności API",
+                "responses": {
+                    "200": {
+                        "description": "Metryki obciążenia API",
+                        "schema": {
+                            "$ref": "#/definitions/handlers.APIStatsResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Brak autoryzacji JWT",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        },
         "/ads": {
             "post": {
                 "security": [
@@ -112,6 +672,52 @@
                     },
                     "500": {
                         "description": "Błąd serwera",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        },
+        "/ads/{id}/click-stats": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Zwraca rozbicie wyświetleń i kliknięć kreacji według grup wiekowych, urządzeń, zainteresowań oraz ostatnie kliknięcia.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "ads"
+                ],
+                "summary": "Szczegółowe statystyki kreacji",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "UUID kreacji reklamowej",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Szczegółowa analityka kreacji",
+                        "schema": {
+                            "$ref": "#/definitions/handlers.AdClickStatsResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Brakujące ID reklamy",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "401": {
+                        "description": "Brak autoryzacji JWT",
                         "schema": {
                             "type": "string"
                         }
@@ -529,6 +1135,99 @@
                 }
             }
         },
+        "/public/campaigns/{id}/ads": {
+            "get": {
+                "description": "Wybiera najlepszą kreację dla aktywnej kampanii na podstawie kontekstu użytkownika. Z parametrem debug=true zwraca pełną punktację kandydatów i wektor cech.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "public"
+                ],
+                "summary": "Pobierz decyzję reklamową (silnik MAB)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "UUID kampanii",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Grupa wiekowa użytkownika (np. 18-25)",
+                        "name": "age_group",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Typ urządzenia (desktop, mobile, tablet)",
+                        "name": "device",
+                        "in": "query"
+                    },
+                    {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "csv",
+                        "description": "Lista zainteresowań ze słownika cech",
+                        "name": "interests",
+                        "in": "query"
+                    },
+                    {
+                        "type": "boolean",
+                        "description": "Zwróć rozszerzone dane diagnostyczne Inspektora MAB",
+                        "name": "debug",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Wybrana reklama (lub obiekt debug dla debug=true)",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/models.Ad"
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Niepoprawne parametry kontekstu",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "500": {
+                        "description": "Błąd serwera lub przekroczenie czasu odpowiedzi silnika MAB",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        },
+        "/public/context-features": {
+            "get": {
+                "description": "Zwraca aktywne grupy wiekowe, urządzenia i zainteresowania wraz z etykietami wyświetlanymi w interfejsie.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "public"
+                ],
+                "summary": "Pobierz aktywny słownik cech kontekstowych",
+                "responses": {
+                    "200": {
+                        "description": "Słownik aktywnych cech kontekstowych",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
         "/ws": {
             "get": {
                 "description": "Endpoint służący do nasłuchiwania w czasie rzeczywistym na nowe zdarzenia (logi reklam).",
@@ -541,6 +1240,120 @@
         }
     },
     "definitions": {
+        "handlers.APIStatsResponse": {
+            "type": "object",
+            "properties": {
+                "avg_latency_ms": {
+                    "type": "integer"
+                },
+                "top_endpoints": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/handlers.EndpointStat"
+                    }
+                },
+                "total_requests": {
+                    "type": "integer"
+                }
+            }
+        },
+        "handlers.AdClickStatsResponse": {
+            "type": "object",
+            "properties": {
+                "by_age_group": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/handlers.ClickBreakdown"
+                    }
+                },
+                "by_device": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/handlers.ClickBreakdown"
+                    }
+                },
+                "by_interest": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/handlers.ClickBreakdown"
+                    }
+                },
+                "recent_clicks": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/handlers.RecentClick"
+                    }
+                },
+                "total_clicks": {
+                    "type": "integer"
+                },
+                "total_impressions": {
+                    "type": "integer"
+                }
+            }
+        },
+        "handlers.ClickBreakdown": {
+            "type": "object",
+            "properties": {
+                "clicks": {
+                    "type": "integer"
+                },
+                "impressions": {
+                    "type": "integer"
+                },
+                "label": {
+                    "type": "string"
+                }
+            }
+        },
+        "handlers.CreateFeatureRequest": {
+            "type": "object",
+            "properties": {
+                "feature_key": {
+                    "type": "string"
+                },
+                "feature_type": {
+                    "type": "string"
+                },
+                "label": {
+                    "type": "string"
+                },
+                "sort_order": {
+                    "type": "integer"
+                }
+            }
+        },
+        "handlers.EndpointStat": {
+            "type": "object",
+            "properties": {
+                "calls": {
+                    "type": "integer"
+                },
+                "path": {
+                    "type": "string"
+                }
+            }
+        },
+        "handlers.LiveSimulationRequestBody": {
+            "type": "object",
+            "properties": {
+                "campaign_id": {
+                    "type": "string"
+                },
+                "num_requests": {
+                    "type": "integer"
+                },
+                "profiles": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/handlers.SimulationProfileBody"
+                    }
+                },
+                "seed": {
+                    "type": "integer"
+                }
+            }
+        },
         "handlers.LoginRequest": {
             "type": "object",
             "properties": {
@@ -549,6 +1362,145 @@
                 },
                 "username": {
                     "type": "string"
+                }
+            }
+        },
+        "handlers.RecentClick": {
+            "type": "object",
+            "properties": {
+                "age_group": {
+                    "type": "string"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "device": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "interests": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "handlers.ResetModelRequestBody": {
+            "type": "object",
+            "properties": {
+                "clear_events": {
+                    "type": "boolean"
+                },
+                "keep_warm_start": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "handlers.SimulationProfileBody": {
+            "type": "object",
+            "properties": {
+                "ad_ctr_probs": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "number",
+                        "format": "float64"
+                    }
+                },
+                "label": {
+                    "type": "string"
+                },
+                "profile_id": {
+                    "type": "string"
+                },
+                "traffic_weight": {
+                    "type": "number"
+                },
+                "user_context": {
+                    "type": "object"
+                }
+            }
+        },
+        "handlers.SimulationRequestBody": {
+            "type": "object",
+            "properties": {
+                "ad_contexts": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                },
+                "ad_ids": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "algorithms": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "campaign_id": {
+                    "type": "string"
+                },
+                "config": {
+                    "$ref": "#/definitions/handlers.UpdateConfigRequest"
+                },
+                "num_requests": {
+                    "type": "integer"
+                },
+                "profiles": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/handlers.SimulationProfileBody"
+                    }
+                },
+                "sample_points": {
+                    "type": "integer"
+                },
+                "seed": {
+                    "type": "integer"
+                }
+            }
+        },
+        "handlers.UpdateConfigRequest": {
+            "type": "object",
+            "properties": {
+                "algorithm": {
+                    "type": "string"
+                },
+                "alpha": {
+                    "type": "number"
+                },
+                "epsilon": {
+                    "type": "number"
+                },
+                "ucb_c": {
+                    "type": "number"
+                },
+                "use_warm_start": {
+                    "type": "boolean"
+                },
+                "warm_start_weight": {
+                    "type": "number"
+                }
+            }
+        },
+        "handlers.UpdateFeatureRequest": {
+            "type": "object",
+            "properties": {
+                "is_active": {
+                    "type": "boolean"
+                },
+                "label": {
+                    "type": "string"
+                },
+                "sort_order": {
+                    "type": "integer"
                 }
             }
         },
@@ -562,6 +1514,9 @@
                     "type": "string"
                 },
                 "created_at": {
+                    "type": "string"
+                },
+                "decision_id": {
                     "type": "string"
                 },
                 "id": {
@@ -608,8 +1563,33 @@
                     "type": "string"
                 },
                 "status": {
-                    "description": "active, paused, completed",
                     "type": "string"
+                }
+            }
+        },
+        "models.ContextFeature": {
+            "type": "object",
+            "properties": {
+                "created_at": {
+                    "type": "string"
+                },
+                "feature_key": {
+                    "type": "string"
+                },
+                "feature_type": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "is_active": {
+                    "type": "boolean"
+                },
+                "label": {
+                    "type": "string"
+                },
+                "sort_order": {
+                    "type": "integer"
                 }
             }
         },
@@ -622,6 +1602,9 @@
                 "created_at": {
                     "type": "string"
                 },
+                "decision_id": {
+                    "type": "string"
+                },
                 "event_type": {
                     "type": "string"
                 },
@@ -630,6 +1613,35 @@
                 },
                 "user_context": {
                     "type": "string"
+                }
+            }
+        },
+        "models.MabConfig": {
+            "type": "object",
+            "properties": {
+                "algorithm": {
+                    "type": "string"
+                },
+                "alpha": {
+                    "type": "number"
+                },
+                "epsilon": {
+                    "type": "number"
+                },
+                "model_reset_at": {
+                    "type": "string"
+                },
+                "ucb_c": {
+                    "type": "number"
+                },
+                "updated_at": {
+                    "type": "string"
+                },
+                "use_warm_start": {
+                    "type": "boolean"
+                },
+                "warm_start_weight": {
+                    "type": "number"
                 }
             }
         }

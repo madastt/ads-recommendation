@@ -30,7 +30,6 @@ type CampaignHandler struct {
 // @Failure      500  {string}  string "Błąd zapisu do bazy"
 // @Security     BearerAuth
 // @Router       /campaigns [post]
-
 func (h *CampaignHandler) CreateCampaign(w http.ResponseWriter, r *http.Request) {
 	var req models.Campaign
 
@@ -268,7 +267,6 @@ func (h *CampaignHandler) GetCampaignStats(w http.ResponseWriter, r *http.Reques
 // @Failure      500  {string}  string "Błąd wewnętrzny serwera"
 // @Security     BearerAuth
 // @Router       /campaigns/{id} [put]
-
 func (h *CampaignHandler) UpdateCampaign(w http.ResponseWriter, r *http.Request) {
 	campaignID := chi.URLParam(r, "id")
 	if campaignID == "" {

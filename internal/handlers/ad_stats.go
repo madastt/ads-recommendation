@@ -32,6 +32,17 @@ type AdClickStatsResponse struct {
 	RecentClicks     []RecentClick    `json:"recent_clicks"`
 }
 
+// GetAdClickStats obsługuje GET /api/v1/ads/{id}/click-stats
+// @Summary      Szczegółowe statystyki kreacji
+// @Description  Zwraca rozbicie wyświetleń i kliknięć kreacji według grup wiekowych, urządzeń, zainteresowań oraz ostatnie kliknięcia.
+// @Tags         ads
+// @Produce      json
+// @Security     BearerAuth
+// @Param        id   path      string true "UUID kreacji reklamowej"
+// @Success      200  {object}  handlers.AdClickStatsResponse "Szczegółowa analityka kreacji"
+// @Failure      400  {string}  string "Brakujące ID reklamy"
+// @Failure      401  {string}  string "Brak autoryzacji JWT"
+// @Router       /ads/{id}/click-stats [get]
 func (h *AdHandler) GetAdClickStats(w http.ResponseWriter, r *http.Request) {
 	adID := chi.URLParam(r, "id")
 

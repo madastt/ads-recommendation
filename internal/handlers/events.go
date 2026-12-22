@@ -30,7 +30,6 @@ type EventHandler struct {
 // @Failure      400  {string}  string "Brakujące dane lub niepoprawny event_type"
 // @Failure      500  {string}  string "Błąd zapisu do bazy"
 // @Router       /events [post]
-
 func (h *EventHandler) LogEvent(w http.ResponseWriter, r *http.Request) {
 	var req models.Event
 

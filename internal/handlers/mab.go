@@ -47,7 +47,7 @@ type ResetModelRequestBody struct {
 type SimulationProfileBody struct {
 	ProfileID     string             `json:"profile_id"`
 	Label         string             `json:"label"`
-	UserContext   json.RawMessage    `json:"user_context"`
+	UserContext   json.RawMessage    `json:"user_context" swaggertype:"object"`
 	TrafficWeight float64            `json:"traffic_weight"`
 	AdCTRProbs    map[string]float64 `json:"ad_ctr_probs"`
 }
@@ -92,6 +92,14 @@ type EnrichedAdState struct {
 }
 
 // GetConfig obsługuje GET /api/v1/admin/mab/config
+// @Summary      Pobierz konfigurację silnika MAB
+// @Description  Zwraca aktywną strategię optymalizacji, hiperparametry algorytmów oraz znacznik ostatniego resetu.
+// @Tags         mab
+// @Produce      json
+// @Security     BearerAuth
+// @Success      200  {object}  models.MabConfig "Aktualna konfiguracja silnika MAB"
+// @Failure      401  {string}  string "Brak autoryzacji JWT"
+// @Router       /admin/mab/config [get]
 func (h *MabHandler) GetConfig(w http.ResponseWriter, r *http.Request) {
 	cfg, err := LoadMabConfig(h.DB)
 	if err != nil {
@@ -104,6 +112,17 @@ func (h *MabHandler) GetConfig(w http.ResponseWriter, r *http.Request) {
 }
 
 // UpdateConfig obsługuje PUT /api/v1/admin/mab/config
+// @Summary      Zaktualizuj strategię i hiperparametry MAB
+// @Description  Zapisuje nową konfigurację w bazie danych i aktualizuje działający silnik decyzyjny przez gRPC bez restartu.
+// @Tags         mab
+// @Accept       json
+// @Produce      json
+// @Security     BearerAuth
+// @Param        request body      handlers.UpdateConfigRequest true "Nowe parametry konfiguracji silnika"
+// @Success      200     {object}  models.MabConfig "Zapisana konfiguracja"
+// @Failure      400     {string}  string "Niepoprawne wartości parametrów"
+// @Failure      401     {string}  string "Brak autoryzacji JWT"
+// @Router       /admin/mab/config [put]
 func (h *MabHandler) UpdateConfig(w http.ResponseWriter, r *http.Request) {
 	var req UpdateConfigRequest
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&req); err != nil {
@@ -208,6 +227,16 @@ func (h *MabHandler) UpdateConfig(w http.ResponseWriter, r *http.Request) {
 }
 
 // ResetModel obsługuje POST /api/v1/admin/mab/reset
+// @Summary      Resetuj stan wiedzy modelu MAB
+// @Description  Zeruje wyuczone macierze i liczniki z możliwością zachowania wag warm-start oraz opcjonalnego czyszczenia historii zdarzeń i decyzji.
+// @Tags         mab
+// @Accept       json
+// @Produce      json
+// @Security     BearerAuth
+// @Param        request body      handlers.ResetModelRequestBody true "Opcje resetu stanu modelu"
+// @Success      200     {object}  map[string]interface{} "Potwierdzenie resetu modelu"
+// @Failure      401     {string}  string "Brak autoryzacji JWT"
+// @Router       /admin/mab/reset [post]
 func (h *MabHandler) ResetModel(w http.ResponseWriter, r *http.Request) {
 	var req ResetModelRequestBody
 	if r.Body != nil {
@@ -281,6 +310,18 @@ func (h *MabHandler) ResetModel(w http.ResponseWriter, r *http.Request) {
 }
 
 // GetModelState obsługuje GET /api/v1/admin/mab/state
+// @Summary      Inspekcja stanu wewnętrznego modelu MAB
+// @Description  Zwraca estymowany CTR, bonus niepewności, wynik końcowy oraz udział eksploracji/eksploatacji dla wybranego kontekstu.
+// @Tags         mab
+// @Produce      json
+// @Security     BearerAuth
+// @Param        campaign_id query     string   false "UUID kampanii (domyślnie aktywna)"
+// @Param        age_group   query     string   false "Grupa wiekowa kontekstu inspekcji"
+// @Param        device      query     string   false "Urządzenie kontekstu inspekcji"
+// @Param        interests   query     []string false "Lista zainteresowań kontekstu inspekcji"
+// @Success      200         {object}  map[string]interface{} "Parametry decyzyjne kreacji i statystyki silnika"
+// @Failure      401         {string}  string "Brak autoryzacji JWT"
+// @Router       /admin/mab/state [get]
 func (h *MabHandler) GetModelState(w http.ResponseWriter, r *http.Request) {
 	if h.MabClient == nil {
 		http.Error(w, "Brak połączenia z silnikiem MAB", http.StatusServiceUnavailable)
@@ -419,6 +460,17 @@ func normalizeRawContext(raw json.RawMessage) string {
 }
 
 // RunSimulation obsługuje POST /api/v1/admin/mab/simulate (izolowane porównanie algorytmów)
+// @Summary      Uruchom izolowaną symulację porównawczą MAB
+// @Description  Porównuje wybrane strategie na wspólnym strumieniu syntetycznych żądań bez modyfikacji bazy danych i zwraca krzywe skumulowanego żalu R(T) oraz CTR.
+// @Tags         mab
+// @Accept       json
+// @Produce      json
+// @Security     BearerAuth
+// @Param        request body      handlers.SimulationRequestBody true "Parametry symulacji i macierz CTR"
+// @Success      200     {object}  map[string]interface{} "Wyniki porównania algorytmów"
+// @Failure      400     {string}  string "Błędne parametry symulacji"
+// @Failure      401     {string}  string "Brak autoryzacji JWT"
+// @Router       /admin/mab/simulate [post]
 func (h *MabHandler) RunSimulation(w http.ResponseWriter, r *http.Request) {
 	if h.MabClient == nil {
 		http.Error(w, "Brak połączenia z silnikiem MAB", http.StatusServiceUnavailable)
@@ -588,6 +640,17 @@ func (h *MabHandler) RunSimulation(w http.ResponseWriter, r *http.Request) {
 }
 
 // RunLiveSimulation obsługuje POST /api/v1/admin/mab/simulate/live (zasilenie wybranej kampanii ruchem syntetycznym)
+// @Summary      Zasil kampanię ruchem syntetycznym (Live)
+// @Description  Generuje syntetyczne żądania i interakcje dla aktywnego silnika MAB oraz utrwala je w tabelach ad_decisions i events.
+// @Tags         mab
+// @Accept       json
+// @Produce      json
+// @Security     BearerAuth
+// @Param        request body      handlers.LiveSimulationRequestBody true "Parametry zasilenia kampanii ruchem"
+// @Success      200     {object}  map[string]interface{} "Podsumowanie wygenerowanego ruchu"
+// @Failure      400     {string}  string "Błędne parametry żądania"
+// @Failure      401     {string}  string "Brak autoryzacji JWT"
+// @Router       /admin/mab/simulate/live [post]
 func (h *MabHandler) RunLiveSimulation(w http.ResponseWriter, r *http.Request) {
 	if h.MabClient == nil {
 		http.Error(w, "Brak połączenia z silnikiem MAB", http.StatusServiceUnavailable)
@@ -790,6 +853,18 @@ func (h *MabHandler) RunLiveSimulation(w http.ResponseWriter, r *http.Request) {
 }
 
 // GetDecisionHistory obsługuje GET /api/v1/admin/decisions
+// @Summary      Historia decyzji serwowania reklam
+// @Description  Zwraca filtrowalną listę ostatnich decyzji silnika MAB wraz z czasem obliczeń, trybem decyzji, kontekstem i statusem kliknięcia.
+// @Tags         analytics
+// @Produce      json
+// @Security     BearerAuth
+// @Param        status      query     string false "Filtr statusu (all, clicked, impression_only)"
+// @Param        campaign_id query     string false "Filtr po UUID kampanii"
+// @Param        algorithm   query     string false "Filtr po nazwie algorytmu"
+// @Param        limit       query     int    false "Limit zwracanych wierszy (domyślnie 50, maks. 200)"
+// @Success      200         {object}  map[string]interface{} "Podsumowanie i lista decyzji serwowania"
+// @Failure      401         {string}  string "Brak autoryzacji JWT"
+// @Router       /admin/decisions [get]
 func (h *MabHandler) GetDecisionHistory(w http.ResponseWriter, r *http.Request) {
 	params := r.URL.Query()
 	statusFilter := strings.ToLower(strings.TrimSpace(params.Get("status")))

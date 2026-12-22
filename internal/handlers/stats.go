@@ -20,6 +20,15 @@ type APIStatsResponse struct {
 	TopEndpoints  []EndpointStat `json:"top_endpoints"`
 }
 
+// GetAPIStats obsługuje GET /api/v1/admin/stats/api
+// @Summary      Statystyki obserwowalności API
+// @Description  Zwraca łączną liczbę żądań HTTP, średni czas przetwarzania (ms) oraz 5 najczęściej wywoływanych punktów końcowych.
+// @Tags         analytics
+// @Produce      json
+// @Security     BearerAuth
+// @Success      200  {object}  handlers.APIStatsResponse "Metryki obciążenia API"
+// @Failure      401  {string}  string "Brak autoryzacji JWT"
+// @Router       /admin/stats/api [get]
 func (h *StatsHandler) GetAPIStats(w http.ResponseWriter, r *http.Request) {
 	var stats APIStatsResponse
 	h.DB.QueryRow("SELECT COUNT(*) FROM api_logs").Scan(&stats.TotalRequests)

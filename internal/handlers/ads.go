@@ -244,6 +244,20 @@ func (h *AdHandler) DeleteAd(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// GetPublicAdDecision obsługuje GET /api/v1/public/campaigns/{id}/ads
+// @Summary      Pobierz decyzję reklamową (silnik MAB)
+// @Description  Wybiera najlepszą kreację dla aktywnej kampanii na podstawie kontekstu użytkownika. Z parametrem debug=true zwraca pełną punktację kandydatów i wektor cech.
+// @Tags         public
+// @Produce      json
+// @Param        id         path      string   true   "UUID kampanii"
+// @Param        age_group  query     string   false  "Grupa wiekowa użytkownika (np. 18-25)"
+// @Param        device     query     string   false  "Typ urządzenia (desktop, mobile, tablet)"
+// @Param        interests  query     []string false  "Lista zainteresowań ze słownika cech"
+// @Param        debug      query     bool     false  "Zwróć rozszerzone dane diagnostyczne Inspektora MAB"
+// @Success      200        {array}   models.Ad "Wybrana reklama (lub obiekt debug dla debug=true)"
+// @Failure      400        {string}  string "Niepoprawne parametry kontekstu"
+// @Failure      500        {string}  string "Błąd serwera lub przekroczenie czasu odpowiedzi silnika MAB"
+// @Router       /public/campaigns/{id}/ads [get]
 func (h *AdHandler) GetPublicAdDecision(w http.ResponseWriter, r *http.Request) {
 	campaignID := chi.URLParam(r, "id")
 	if campaignID == "" {

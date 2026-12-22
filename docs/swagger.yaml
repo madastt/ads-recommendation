@@ -1,11 +1,176 @@
 basePath: /api/v1
 definitions:
+  handlers.APIStatsResponse:
+    properties:
+      avg_latency_ms:
+        type: integer
+      top_endpoints:
+        items:
+          $ref: '#/definitions/handlers.EndpointStat'
+        type: array
+      total_requests:
+        type: integer
+    type: object
+  handlers.AdClickStatsResponse:
+    properties:
+      by_age_group:
+        items:
+          $ref: '#/definitions/handlers.ClickBreakdown'
+        type: array
+      by_device:
+        items:
+          $ref: '#/definitions/handlers.ClickBreakdown'
+        type: array
+      by_interest:
+        items:
+          $ref: '#/definitions/handlers.ClickBreakdown'
+        type: array
+      recent_clicks:
+        items:
+          $ref: '#/definitions/handlers.RecentClick'
+        type: array
+      total_clicks:
+        type: integer
+      total_impressions:
+        type: integer
+    type: object
+  handlers.ClickBreakdown:
+    properties:
+      clicks:
+        type: integer
+      impressions:
+        type: integer
+      label:
+        type: string
+    type: object
+  handlers.CreateFeatureRequest:
+    properties:
+      feature_key:
+        type: string
+      feature_type:
+        type: string
+      label:
+        type: string
+      sort_order:
+        type: integer
+    type: object
+  handlers.EndpointStat:
+    properties:
+      calls:
+        type: integer
+      path:
+        type: string
+    type: object
+  handlers.LiveSimulationRequestBody:
+    properties:
+      campaign_id:
+        type: string
+      num_requests:
+        type: integer
+      profiles:
+        items:
+          $ref: '#/definitions/handlers.SimulationProfileBody'
+        type: array
+      seed:
+        type: integer
+    type: object
   handlers.LoginRequest:
     properties:
       password:
         type: string
       username:
         type: string
+    type: object
+  handlers.RecentClick:
+    properties:
+      age_group:
+        type: string
+      created_at:
+        type: string
+      device:
+        type: string
+      id:
+        type: string
+      interests:
+        items:
+          type: string
+        type: array
+    type: object
+  handlers.ResetModelRequestBody:
+    properties:
+      clear_events:
+        type: boolean
+      keep_warm_start:
+        type: boolean
+    type: object
+  handlers.SimulationProfileBody:
+    properties:
+      ad_ctr_probs:
+        additionalProperties:
+          format: float64
+          type: number
+        type: object
+      label:
+        type: string
+      profile_id:
+        type: string
+      traffic_weight:
+        type: number
+      user_context:
+        type: object
+    type: object
+  handlers.SimulationRequestBody:
+    properties:
+      ad_contexts:
+        additionalProperties:
+          type: string
+        type: object
+      ad_ids:
+        items:
+          type: string
+        type: array
+      algorithms:
+        items:
+          type: string
+        type: array
+      campaign_id:
+        type: string
+      config:
+        $ref: '#/definitions/handlers.UpdateConfigRequest'
+      num_requests:
+        type: integer
+      profiles:
+        items:
+          $ref: '#/definitions/handlers.SimulationProfileBody'
+        type: array
+      sample_points:
+        type: integer
+      seed:
+        type: integer
+    type: object
+  handlers.UpdateConfigRequest:
+    properties:
+      algorithm:
+        type: string
+      alpha:
+        type: number
+      epsilon:
+        type: number
+      ucb_c:
+        type: number
+      use_warm_start:
+        type: boolean
+      warm_start_weight:
+        type: number
+    type: object
+  handlers.UpdateFeatureRequest:
+    properties:
+      is_active:
+        type: boolean
+      label:
+        type: string
+      sort_order:
+        type: integer
     type: object
   models.Ad:
     properties:
@@ -14,6 +179,8 @@ definitions:
       context_features:
         type: string
       created_at:
+        type: string
+      decision_id:
         type: string
       id:
         type: string
@@ -44,8 +211,24 @@ definitions:
       start_date:
         type: string
       status:
-        description: active, paused, completed
         type: string
+    type: object
+  models.ContextFeature:
+    properties:
+      created_at:
+        type: string
+      feature_key:
+        type: string
+      feature_type:
+        type: string
+      id:
+        type: string
+      is_active:
+        type: boolean
+      label:
+        type: string
+      sort_order:
+        type: integer
     type: object
   models.Event:
     properties:
@@ -53,12 +236,33 @@ definitions:
         type: string
       created_at:
         type: string
+      decision_id:
+        type: string
       event_type:
         type: string
       id:
         type: string
       user_context:
         type: string
+    type: object
+  models.MabConfig:
+    properties:
+      algorithm:
+        type: string
+      alpha:
+        type: number
+      epsilon:
+        type: number
+      model_reset_at:
+        type: string
+      ucb_c:
+        type: number
+      updated_at:
+        type: string
+      use_warm_start:
+        type: boolean
+      warm_start_weight:
+        type: number
     type: object
 host: localhost:8080
 info:
@@ -69,6 +273,373 @@ info:
   title: AdTech MAB Optimization API
   version: "1.0"
 paths:
+  /admin/context-features:
+    get:
+      description: Zwraca pełny słownik cech (aktywnych i wyłączonych) do zarządzania
+        w panelu administratora.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Lista cech kontekstowych
+          schema:
+            items:
+              $ref: '#/definitions/models.ContextFeature'
+            type: array
+        "401":
+          description: Brak autoryzacji JWT
+          schema:
+            type: string
+      security:
+      - BearerAuth: []
+      summary: Lista wszystkich cech kontekstowych
+      tags:
+      - features
+    post:
+      consumes:
+      - application/json
+      description: Tworzy nową cechę w słowniku i uruchamia rehydrację wymiaru wektora
+        cech w silniku MAB.
+      parameters:
+      - description: Dane nowej cechy kontekstowej
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/handlers.CreateFeatureRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Utworzona cecha
+          schema:
+            $ref: '#/definitions/models.ContextFeature'
+        "400":
+          description: Niepoprawne dane wejściowe
+          schema:
+            type: string
+        "401":
+          description: Brak autoryzacji JWT
+          schema:
+            type: string
+      security:
+      - BearerAuth: []
+      summary: Dodaj nową cechę kontekstową
+      tags:
+      - features
+  /admin/context-features/{id}:
+    delete:
+      description: Usuwa cechę ze słownika i ponownie synchronizuje wektor cech w
+        silniku MAB.
+      parameters:
+      - description: UUID cechy
+        in: path
+        name: id
+        required: true
+        type: string
+      responses:
+        "204":
+          description: Cecha usunięta
+        "401":
+          description: Brak autoryzacji JWT
+          schema:
+            type: string
+        "404":
+          description: Nie znaleziono cechy
+          schema:
+            type: string
+      security:
+      - BearerAuth: []
+      summary: Usuń cechę kontekstową
+      tags:
+      - features
+    put:
+      consumes:
+      - application/json
+      description: Aktualizuje etykietę, status aktywności lub kolejność cechy i synchronizuje
+        schemat z silnikiem MAB.
+      parameters:
+      - description: UUID cechy
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Pola do aktualizacji
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/handlers.UpdateFeatureRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Zaktualizowana cecha
+          schema:
+            $ref: '#/definitions/models.ContextFeature'
+        "400":
+          description: Niepoprawne dane
+          schema:
+            type: string
+        "401":
+          description: Brak autoryzacji JWT
+          schema:
+            type: string
+      security:
+      - BearerAuth: []
+      summary: Edytuj cechę kontekstową
+      tags:
+      - features
+  /admin/decisions:
+    get:
+      description: Zwraca filtrowalną listę ostatnich decyzji silnika MAB wraz z czasem
+        obliczeń, trybem decyzji, kontekstem i statusem kliknięcia.
+      parameters:
+      - description: Filtr statusu (all, clicked, impression_only)
+        in: query
+        name: status
+        type: string
+      - description: Filtr po UUID kampanii
+        in: query
+        name: campaign_id
+        type: string
+      - description: Filtr po nazwie algorytmu
+        in: query
+        name: algorithm
+        type: string
+      - description: Limit zwracanych wierszy (domyślnie 50, maks. 200)
+        in: query
+        name: limit
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Podsumowanie i lista decyzji serwowania
+          schema:
+            additionalProperties: true
+            type: object
+        "401":
+          description: Brak autoryzacji JWT
+          schema:
+            type: string
+      security:
+      - BearerAuth: []
+      summary: Historia decyzji serwowania reklam
+      tags:
+      - analytics
+  /admin/mab/config:
+    get:
+      description: Zwraca aktywną strategię optymalizacji, hiperparametry algorytmów
+        oraz znacznik ostatniego resetu.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Aktualna konfiguracja silnika MAB
+          schema:
+            $ref: '#/definitions/models.MabConfig'
+        "401":
+          description: Brak autoryzacji JWT
+          schema:
+            type: string
+      security:
+      - BearerAuth: []
+      summary: Pobierz konfigurację silnika MAB
+      tags:
+      - mab
+    put:
+      consumes:
+      - application/json
+      description: Zapisuje nową konfigurację w bazie danych i aktualizuje działający
+        silnik decyzyjny przez gRPC bez restartu.
+      parameters:
+      - description: Nowe parametry konfiguracji silnika
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/handlers.UpdateConfigRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Zapisana konfiguracja
+          schema:
+            $ref: '#/definitions/models.MabConfig'
+        "400":
+          description: Niepoprawne wartości parametrów
+          schema:
+            type: string
+        "401":
+          description: Brak autoryzacji JWT
+          schema:
+            type: string
+      security:
+      - BearerAuth: []
+      summary: Zaktualizuj strategię i hiperparametry MAB
+      tags:
+      - mab
+  /admin/mab/reset:
+    post:
+      consumes:
+      - application/json
+      description: Zeruje wyuczone macierze i liczniki z możliwością zachowania wag
+        warm-start oraz opcjonalnego czyszczenia historii zdarzeń i decyzji.
+      parameters:
+      - description: Opcje resetu stanu modelu
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/handlers.ResetModelRequestBody'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Potwierdzenie resetu modelu
+          schema:
+            additionalProperties: true
+            type: object
+        "401":
+          description: Brak autoryzacji JWT
+          schema:
+            type: string
+      security:
+      - BearerAuth: []
+      summary: Resetuj stan wiedzy modelu MAB
+      tags:
+      - mab
+  /admin/mab/simulate:
+    post:
+      consumes:
+      - application/json
+      description: Porównuje wybrane strategie na wspólnym strumieniu syntetycznych
+        żądań bez modyfikacji bazy danych i zwraca krzywe skumulowanego żalu R(T)
+        oraz CTR.
+      parameters:
+      - description: Parametry symulacji i macierz CTR
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/handlers.SimulationRequestBody'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Wyniki porównania algorytmów
+          schema:
+            additionalProperties: true
+            type: object
+        "400":
+          description: Błędne parametry symulacji
+          schema:
+            type: string
+        "401":
+          description: Brak autoryzacji JWT
+          schema:
+            type: string
+      security:
+      - BearerAuth: []
+      summary: Uruchom izolowaną symulację porównawczą MAB
+      tags:
+      - mab
+  /admin/mab/simulate/live:
+    post:
+      consumes:
+      - application/json
+      description: Generuje syntetyczne żądania i interakcje dla aktywnego silnika
+        MAB oraz utrwala je w tabelach ad_decisions i events.
+      parameters:
+      - description: Parametry zasilenia kampanii ruchem
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/handlers.LiveSimulationRequestBody'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Podsumowanie wygenerowanego ruchu
+          schema:
+            additionalProperties: true
+            type: object
+        "400":
+          description: Błędne parametry żądania
+          schema:
+            type: string
+        "401":
+          description: Brak autoryzacji JWT
+          schema:
+            type: string
+      security:
+      - BearerAuth: []
+      summary: Zasil kampanię ruchem syntetycznym (Live)
+      tags:
+      - mab
+  /admin/mab/state:
+    get:
+      description: Zwraca estymowany CTR, bonus niepewności, wynik końcowy oraz udział
+        eksploracji/eksploatacji dla wybranego kontekstu.
+      parameters:
+      - description: UUID kampanii (domyślnie aktywna)
+        in: query
+        name: campaign_id
+        type: string
+      - description: Grupa wiekowa kontekstu inspekcji
+        in: query
+        name: age_group
+        type: string
+      - description: Urządzenie kontekstu inspekcji
+        in: query
+        name: device
+        type: string
+      - collectionFormat: csv
+        description: Lista zainteresowań kontekstu inspekcji
+        in: query
+        items:
+          type: string
+        name: interests
+        type: array
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Parametry decyzyjne kreacji i statystyki silnika
+          schema:
+            additionalProperties: true
+            type: object
+        "401":
+          description: Brak autoryzacji JWT
+          schema:
+            type: string
+      security:
+      - BearerAuth: []
+      summary: Inspekcja stanu wewnętrznego modelu MAB
+      tags:
+      - mab
+  /admin/stats/api:
+    get:
+      description: Zwraca łączną liczbę żądań HTTP, średni czas przetwarzania (ms)
+        oraz 5 najczęściej wywoływanych punktów końcowych.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Metryki obciążenia API
+          schema:
+            $ref: '#/definitions/handlers.APIStatsResponse'
+        "401":
+          description: Brak autoryzacji JWT
+          schema:
+            type: string
+      security:
+      - BearerAuth: []
+      summary: Statystyki obserwowalności API
+      tags:
+      - analytics
   /ads:
     post:
       consumes:
@@ -139,6 +710,36 @@ paths:
       security:
       - BearerAuth: []
       summary: Usuń reklamę i jej statystyki
+      tags:
+      - ads
+  /ads/{id}/click-stats:
+    get:
+      description: Zwraca rozbicie wyświetleń i kliknięć kreacji według grup wiekowych,
+        urządzeń, zainteresowań oraz ostatnie kliknięcia.
+      parameters:
+      - description: UUID kreacji reklamowej
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Szczegółowa analityka kreacji
+          schema:
+            $ref: '#/definitions/handlers.AdClickStatsResponse'
+        "400":
+          description: Brakujące ID reklamy
+          schema:
+            type: string
+        "401":
+          description: Brak autoryzacji JWT
+          schema:
+            type: string
+      security:
+      - BearerAuth: []
+      summary: Szczegółowe statystyki kreacji
       tags:
       - ads
   /auth/login:
@@ -389,6 +990,56 @@ paths:
       summary: Zarejestruj zdarzenie (Log)
       tags:
       - events
+  /public/campaigns/{id}/ads:
+    get:
+      description: Wybiera najlepszą kreację dla aktywnej kampanii na podstawie kontekstu
+        użytkownika. Z parametrem debug=true zwraca pełną punktację kandydatów i wektor
+        cech.
+      parameters:
+      - description: UUID kampanii
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Grupa wiekowa użytkownika (np. 18-25)
+        in: query
+        name: age_group
+        type: string
+      - description: Typ urządzenia (desktop, mobile, tablet)
+        in: query
+        name: device
+        type: string
+      - collectionFormat: csv
+        description: Lista zainteresowań ze słownika cech
+        in: query
+        items:
+          type: string
+        name: interests
+        type: array
+      - description: Zwróć rozszerzone dane diagnostyczne Inspektora MAB
+        in: query
+        name: debug
+        type: boolean
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Wybrana reklama (lub obiekt debug dla debug=true)
+          schema:
+            items:
+              $ref: '#/definitions/models.Ad'
+            type: array
+        "400":
+          description: Niepoprawne parametry kontekstu
+          schema:
+            type: string
+        "500":
+          description: Błąd serwera lub przekroczenie czasu odpowiedzi silnika MAB
+          schema:
+            type: string
+      summary: Pobierz decyzję reklamową (silnik MAB)
+      tags:
+      - public
   /public/campaigns/active:
     get:
       description: |-
@@ -412,6 +1063,21 @@ paths:
       summary: Pobierz aktualnie aktywną kampanię (publiczne)
       tags:
       - campaigns
+  /public/context-features:
+    get:
+      description: Zwraca aktywne grupy wiekowe, urządzenia i zainteresowania wraz
+        z etykietami wyświetlanymi w interfejsie.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Słownik aktywnych cech kontekstowych
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Pobierz aktywny słownik cech kontekstowych
+      tags:
+      - public
   /ws:
     get:
       description: Endpoint służący do nasłuchiwania w czasie rzeczywistym na nowe

@@ -42,6 +42,12 @@ type UpdateFeatureRequest struct {
 }
 
 // GetPublicFeatures obsługuje GET /api/v1/public/context-features
+// @Summary      Pobierz aktywny słownik cech kontekstowych
+// @Description  Zwraca aktywne grupy wiekowe, urządzenia i zainteresowania wraz z etykietami wyświetlanymi w interfejsie.
+// @Tags         public
+// @Produce      json
+// @Success      200  {object}  map[string]interface{} "Słownik aktywnych cech kontekstowych"
+// @Router       /public/context-features [get]
 func (h *FeatureHandler) GetPublicFeatures(w http.ResponseWriter, r *http.Request) {
 	rows, err := h.DB.QueryContext(r.Context(), `
 		SELECT id::text, feature_type, feature_key, label, is_active, sort_order, created_at
@@ -87,6 +93,14 @@ func (h *FeatureHandler) GetPublicFeatures(w http.ResponseWriter, r *http.Reques
 }
 
 // GetAllFeatures obsługuje GET /api/v1/admin/context-features
+// @Summary      Lista wszystkich cech kontekstowych
+// @Description  Zwraca pełny słownik cech (aktywnych i wyłączonych) do zarządzania w panelu administratora.
+// @Tags         features
+// @Produce      json
+// @Security     BearerAuth
+// @Success      200  {array}   models.ContextFeature "Lista cech kontekstowych"
+// @Failure      401  {string}  string "Brak autoryzacji JWT"
+// @Router       /admin/context-features [get]
 func (h *FeatureHandler) GetAllFeatures(w http.ResponseWriter, r *http.Request) {
 	rows, err := h.DB.QueryContext(r.Context(), `
 		SELECT id::text, feature_type, feature_key, label, is_active, sort_order, created_at
@@ -114,6 +128,17 @@ func (h *FeatureHandler) GetAllFeatures(w http.ResponseWriter, r *http.Request) 
 }
 
 // CreateFeature obsługuje POST /api/v1/admin/context-features
+// @Summary      Dodaj nową cechę kontekstową
+// @Description  Tworzy nową cechę w słowniku i uruchamia rehydrację wymiaru wektora cech w silniku MAB.
+// @Tags         features
+// @Accept       json
+// @Produce      json
+// @Security     BearerAuth
+// @Param        request body      handlers.CreateFeatureRequest true "Dane nowej cechy kontekstowej"
+// @Success      201     {object}  models.ContextFeature "Utworzona cecha"
+// @Failure      400     {string}  string "Niepoprawne dane wejściowe"
+// @Failure      401     {string}  string "Brak autoryzacji JWT"
+// @Router       /admin/context-features [post]
 func (h *FeatureHandler) CreateFeature(w http.ResponseWriter, r *http.Request) {
 	var req CreateFeatureRequest
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&req); err != nil {
@@ -167,6 +192,18 @@ func (h *FeatureHandler) CreateFeature(w http.ResponseWriter, r *http.Request) {
 }
 
 // UpdateFeature obsługuje PUT /api/v1/admin/context-features/{id}
+// @Summary      Edytuj cechę kontekstową
+// @Description  Aktualizuje etykietę, status aktywności lub kolejność cechy i synchronizuje schemat z silnikiem MAB.
+// @Tags         features
+// @Accept       json
+// @Produce      json
+// @Security     BearerAuth
+// @Param        id      path      string                        true "UUID cechy"
+// @Param        request body      handlers.UpdateFeatureRequest true "Pola do aktualizacji"
+// @Success      200     {object}  models.ContextFeature "Zaktualizowana cecha"
+// @Failure      400     {string}  string "Niepoprawne dane"
+// @Failure      401     {string}  string "Brak autoryzacji JWT"
+// @Router       /admin/context-features/{id} [put]
 func (h *FeatureHandler) UpdateFeature(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "id")
 	if id == "" {
@@ -227,6 +264,15 @@ func (h *FeatureHandler) UpdateFeature(w http.ResponseWriter, r *http.Request) {
 }
 
 // DeleteFeature obsługuje DELETE /api/v1/admin/context-features/{id}
+// @Summary      Usuń cechę kontekstową
+// @Description  Usuwa cechę ze słownika i ponownie synchronizuje wektor cech w silniku MAB.
+// @Tags         features
+// @Security     BearerAuth
+// @Param        id   path      string true "UUID cechy"
+// @Success      204  "Cecha usunięta"
+// @Failure      401  {string}  string "Brak autoryzacji JWT"
+// @Failure      404  {string}  string "Nie znaleziono cechy"
+// @Router       /admin/context-features/{id} [delete]
 func (h *FeatureHandler) DeleteFeature(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "id")
 	if id == "" {
