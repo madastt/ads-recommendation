@@ -41,6 +41,7 @@ type AdHandler struct {
 // @Security     BearerAuth
 // @Router       /ads [post]
 func (h *AdHandler) CreateAd(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, 10<<20)
 	err := r.ParseMultipartForm(10 << 20)
 	if err != nil {
 		log.Printf("Błąd parsowania formularza r.ParseMultipartForm: %v", err)
@@ -65,6 +66,27 @@ func (h *AdHandler) CreateAd(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 		}
 	}(file)
+
+	headerBuf := make([]byte, 512)
+	n, readErr := file.Read(headerBuf)
+	if readErr != nil && !errors.Is(readErr, io.EOF) {
+		http.Error(w, "Błąd odczytu zawartości pliku", http.StatusBadRequest)
+		return
+	}
+	contentType := http.DetectContentType(headerBuf[:n])
+	allowedTypes := map[string]bool{
+		"image/png":  true,
+		"image/jpeg": true,
+		"image/webp": true,
+	}
+	if !allowedTypes[contentType] {
+		http.Error(w, "Nieobsługiwany format pliku (dozwolone: PNG, JPG, WEBP)", http.StatusBadRequest)
+		return
+	}
+	if _, err := file.Seek(0, io.SeekStart); err != nil {
+		http.Error(w, "Błąd przetwarzania pliku graficznego", http.StatusInternalServerError)
+		return
+	}
 
 	err = os.MkdirAll("uploads", os.ModePerm)
 	if err != nil {

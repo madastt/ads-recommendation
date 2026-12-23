@@ -5,13 +5,22 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"os"
+	"strings"
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
 	"golang.org/x/crypto/bcrypt"
 )
 
-var jwtSecretKey = []byte("super-tajny-klucz-inzynierski")
+func loadJWTSecret() []byte {
+	if secret := strings.TrimSpace(os.Getenv("JWT_SECRET")); secret != "" {
+		return []byte(secret)
+	}
+	return []byte("super-tajny-klucz-inzynierski")
+}
+
+var jwtSecretKey = loadJWTSecret()
 
 type AuthHandler struct {
 	DB *sql.DB

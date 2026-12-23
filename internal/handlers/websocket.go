@@ -64,9 +64,8 @@ func HandleMessages() {
 			err := client.WriteJSON(msg)
 			if err != nil {
 				log.Printf("Błąd wysyłania do klienta (odłączanie): %v", err)
-				err := client.Close()
-				if err != nil {
-					return
+				if closeErr := client.Close(); closeErr != nil {
+					log.Printf("Błąd zamykania połączenia klienta WS: %v", closeErr)
 				}
 				delete(Clients, client)
 			}

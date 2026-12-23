@@ -19,3 +19,14 @@ apiClient.interceptors.request.use(
         return Promise.reject(error);
     }
 );
+
+apiClient.interceptors.response.use(
+    (response) => response,
+    (error) => {
+        if (error?.response?.status === 401 && window.location.pathname !== '/login') {
+            localStorage.removeItem('jwt_token');
+            window.location.assign('/login');
+        }
+        return Promise.reject(error);
+    }
+);
