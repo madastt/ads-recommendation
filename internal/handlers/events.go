@@ -86,16 +86,22 @@ func (h *EventHandler) LogEvent(w http.ResponseWriter, r *http.Request) {
 
 	if req.EventType == "click" {
 		if strings.TrimSpace(req.DecisionID) != "" {
-			_, _ = h.DB.ExecContext(
+			if _, err := h.DB.ExecContext(
 				r.Context(),
 				`UPDATE ad_decisions
 				 SET clicked = TRUE, clicked_at = CURRENT_TIMESTAMP
 				 WHERE id = $1 AND ad_id = $2`,
 				req.DecisionID,
 				req.AdID,
-			)
+			); err != nil {
+				log.Printf(
+					"Błąd aktualizacji ad_decisions (decision_id=%q): %v",
+					req.DecisionID,
+					err,
+				)
+			}
 		} else {
-			_, _ = h.DB.ExecContext(
+			if _, err := h.DB.ExecContext(
 				r.Context(),
 				`UPDATE ad_decisions
 				 SET clicked = TRUE, clicked_at = CURRENT_TIMESTAMP
@@ -106,7 +112,13 @@ func (h *EventHandler) LogEvent(w http.ResponseWriter, r *http.Request) {
 					LIMIT 1
 				 )`,
 				req.AdID,
-			)
+			); err != nil {
+				log.Printf(
+					"Błąd aktualizacji ostatniej decyzji ad_decisions (ad_id=%q): %v",
+					req.AdID,
+					err,
+				)
+			}
 		}
 	}
 
